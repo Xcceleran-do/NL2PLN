@@ -1,0 +1,13 @@
+.git
+.pytest_cache
+.venv
+**/__pycache__
+**/*.pyc
+data
+tests
+src/cleanPLN.py
+src/gepa_opt.py
+src/nl2pln.py
+src/nl2plnModuleJan2026.json
+src/simba.py
+src/usage_example.py
