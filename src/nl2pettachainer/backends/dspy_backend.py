@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import dspy
+
+from ..models import TranslateRequest, TranslationDraft, Usage
+from .base import BackendError
+
+
+class PeTTaTranslationSignature(dspy.Signature):
+    """Translate natural language into a typed PeTTaChainer Horn-PLN AST.
+
+    Preserve the meaning of the input; never add facts that are merely plausible.
+    Reuse predicate and entity spellings from context whenever they have the same
+    meaning. When allowed_predicates is non-empty, use only those predicates.
+    Mark invented request-local entities as `local`, named entities and ontology
+    concepts as `symbol`, and logical variables as `variable`.
+
+    Facts must be ground. Rules must bind every conclusion variable in at least
+    one premise. Queries contain exactly one atom and use source_query_index to
+    map to the input question. Use STV 1/1 for unqualified assertions; lower
+    values only when the input explicitly expresses uncertainty. If the contract
+    cannot represent a nuance faithfully, emit a warning rather than inventing
+    an approximation.
+    """
+
+    sentences: list[str] = dspy.InputField(desc="Natural-language statements to translate")
+    queries: list[str] = dspy.InputField(desc="Natural-language questions to translate")
+    context_statements: list[str] = dspy.InputField(desc="Validated existing PLN statements for vocabulary alignment")
+    allowed_predicates: list[str] = dspy.InputField(desc="Strict predicate allowlist; empty means infer conservatively")
+    namespace: str = dspy.InputField(desc="Namespace used by the deterministic compiler for local entities")
+    validator_feedback: str = dspy.InputField(desc="Validation error from a previous attempt; empty on the first attempt")
+    draft: TranslationDraft = dspy.OutputField(desc="Typed translation AST; never return executable code or prose here")
+
+
+class DspyBackend:
+    def __init__(self, *, model: str, temperature: float, max_tokens: int, retries: int = 1):
+        self.name = model
+        self._lm = dspy.LM(
+            model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            num_retries=retries,
+            cache=True,
+        )
+        self._predict = dspy.Predict(PeTTaTranslationSignature)
+
+    def ready(self) -> bool:
+        return bool(self.name)
+
+    def translate(self, request: TranslateRequest, *, feedback: str = "") -> tuple[TranslationDraft, Usage]:
+        try:
+            # A DSPy context is task-local, allowing bounded concurrent requests
+            # without mutating process-global model configuration.
+            with dspy.context(lm=self._lm, adapter=dspy.JSONAdapter(), track_usage=True):
+                prediction = self._predict(
+                    sentences=request.sentences,
+                    queries=request.queries,
+                    context_statements=request.context.statements,
+                    allowed_predicates=request.context.predicates,
+                    namespace=request.namespace or "generated",
+                    validator_feedback=feedback,
+                )
+            raw_draft = prediction.draft
+            draft = raw_draft if isinstance(raw_draft, TranslationDraft) else TranslationDraft.model_validate(raw_draft)
+            usage = self._prediction_usage(prediction)
+            return draft, usage
+        except Exception as exc:
+            raise BackendError("translation model did not return a valid typed result") from exc
+
+    def _prediction_usage(self, prediction) -> Usage:
+        try:
+            usage_by_model = prediction.get_lm_usage() or {}
+            usage = next(iter(usage_by_model.values()), {})
+            return Usage(
+                input_tokens=usage.get("prompt_tokens") or usage.get("input_tokens") or 0,
+                output_tokens=usage.get("completion_tokens") or usage.get("output_tokens") or 0,
+            )
+        except (AttributeError, TypeError):
+            return Usage()
