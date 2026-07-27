@@ -77,9 +77,18 @@ curl -sS http://127.0.0.1:8080/v1/translate \
       "If something is a dog, it is an animal."
     ],
     "queries": ["What type of thing is Fido?"],
-    "context": {"predicates": ["type"]}
+    "require_query_support": true,
+    "context": {
+      "predicate_schema": [
+        {"name": "type", "arity": 2, "description": "entity, then category"}
+      ]
+    }
   }'
 ```
+
+`predicate_schema` is a strict vocabulary and arity contract. Set
+`require_query_support` when the translated sentences are intended to prove the
+translated query; the service will repair or reject disconnected translations.
 
 Each returned statement includes a deterministic proof ID and SHA-256
 idempotency key suitable for PeTTaChainer's bulk ingestion endpoint. The service

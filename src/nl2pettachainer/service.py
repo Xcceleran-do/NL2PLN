@@ -10,6 +10,7 @@ from .backends.base import BackendError, TranslationBackend
 from .compiler import CONTRACT_VERSION, compile_translation, derive_namespace
 from .contract import ContractError, validate_statement
 from .models import RuleDraft, TranslateRequest, TranslateResponse, Usage
+from .reachability import unsupported_query_indexes
 
 
 class InputLimitError(ValueError):
@@ -64,6 +65,14 @@ class TranslationService:
                 statements, queries = compile_translation(draft, namespace)
                 if request.sentences and not statements:
                     raise ContractError("translation produced no statements")
+                if request.require_query_support:
+                    unsupported = unsupported_query_indexes(draft)
+                    if unsupported:
+                        raise ContractError(
+                            "translated premises do not structurally support query indexes "
+                            f"{unsupported}; keep rule conclusions and facts on the entity "
+                            "asked about, and do not invent a disconnected intermediate entity"
+                        )
                 response = TranslateResponse(
                     contract_version=CONTRACT_VERSION,
                     namespace=namespace,
@@ -100,8 +109,9 @@ class TranslationService:
             if invalid_indexes:
                 raise ContractError(f"statement provenance indexes are out of range: {invalid_indexes}")
 
-        if request.context.predicates:
-            allowed = set(request.context.predicates)
+        schema = {spec.name: spec for spec in request.context.predicate_schema}
+        if schema or request.context.predicates:
+            allowed = set(schema) if schema else set(request.context.predicates)
             used = set()
             for statement in draft.statements:
                 atoms = [statement.atom] if not isinstance(statement, RuleDraft) else [
@@ -113,6 +123,22 @@ class TranslationService:
             disallowed = sorted(used - allowed)
             if disallowed:
                 raise ContractError(f"translation used predicates outside the allowlist: {disallowed}")
+
+        if schema:
+            atoms = []
+            for statement in draft.statements:
+                atoms.extend([statement.atom] if not isinstance(statement, RuleDraft) else [
+                    *statement.premises,
+                    *statement.conclusions,
+                ])
+            atoms.extend(item.atom for item in draft.queries)
+            wrong_arities = sorted({
+                f"{atom.predicate}/{len(atom.arguments)} (expected {schema[atom.predicate].arity})"
+                for atom in atoms
+                if atom.predicate in schema and len(atom.arguments) != schema[atom.predicate].arity
+            })
+            if wrong_arities:
+                raise ContractError(f"translation used incorrect predicate arities: {wrong_arities}")
 
     def _cache_key(self, request: TranslateRequest) -> str:
         payload = {

@@ -11,7 +11,19 @@ class PeTTaTranslationSignature(dspy.Signature):
 
     Preserve the meaning of the input; never add facts that are merely plausible.
     Reuse predicate and entity spellings from context whenever they have the same
-    meaning. When allowed_predicates is non-empty, use only those predicates.
+    meaning. When a predicate schema or allowed_predicates is non-empty, use only
+    that vocabulary and obey every declared arity and argument meaning.
+
+    Prefer reusable relations with explicit property values over predicates that
+    bake in one value. For example, represent "the article has a technological
+    topic" as `(has_topic article technology)`, not
+    `(is_technological_topic topic)`, and represent high engagement as
+    `(has_engagement article high)`, not `(has_engagement article
+    high_engagement)`. Attach topic, complexity, tone, and engagement properties
+    to the article or entity being described. Create a separate topic entity only
+    when the input explicitly talks about that topic as an independently queried
+    entity. In a rule, use the same subject variable across related properties so
+    its conclusion applies to the entity described by its premises.
     Mark invented request-local entities as `local`, named entities and ontology
     concepts as `symbol`, and logical variables as `variable`.
 
@@ -27,6 +39,8 @@ class PeTTaTranslationSignature(dspy.Signature):
     queries: list[str] = dspy.InputField(desc="Natural-language questions to translate")
     context_statements: list[str] = dspy.InputField(desc="Validated existing PLN statements for vocabulary alignment")
     allowed_predicates: list[str] = dspy.InputField(desc="Strict predicate allowlist; empty means infer conservatively")
+    predicate_schema: list[dict] = dspy.InputField(desc="Strict predicate names, arities, and argument semantics")
+    require_query_support: bool = dspy.InputField(desc="Whether translated sentences must structurally derive every query")
     namespace: str = dspy.InputField(desc="Namespace used by the deterministic compiler for local entities")
     validator_feedback: str = dspy.InputField(desc="Validation error from a previous attempt; empty on the first attempt")
     draft: TranslationDraft = dspy.OutputField(desc="Typed translation AST; never return executable code or prose here")
@@ -57,6 +71,10 @@ class DspyBackend:
                     queries=request.queries,
                     context_statements=request.context.statements,
                     allowed_predicates=request.context.predicates,
+                    predicate_schema=[
+                        spec.model_dump(mode="json") for spec in request.context.predicate_schema
+                    ],
+                    require_query_support=request.require_query_support,
                     namespace=request.namespace or "generated",
                     validator_feedback=feedback,
                 )

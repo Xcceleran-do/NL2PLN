@@ -86,9 +86,16 @@ class TranslationDraft(ApiModel):
     warnings: list[str] = Field(default_factory=list, max_length=100)
 
 
+class PredicateSpec(ApiModel):
+    name: str = Field(pattern=SYMBOL_PATTERN)
+    arity: int = Field(ge=0, le=16)
+    description: str = Field(min_length=1, max_length=500)
+
+
 class TranslationContext(ApiModel):
     statements: list[str] = Field(default_factory=list, max_length=500)
     predicates: list[str] = Field(default_factory=list, max_length=500)
+    predicate_schema: list[PredicateSpec] = Field(default_factory=list, max_length=500)
 
     @field_validator("predicates")
     @classmethod
@@ -100,12 +107,20 @@ class TranslationContext(ApiModel):
                 raise ValueError(f"invalid predicate name: {value!r}")
         return values
 
+    @model_validator(mode="after")
+    def validate_predicate_schema(self):
+        names = [spec.name for spec in self.predicate_schema]
+        if len(names) != len(set(names)):
+            raise ValueError("predicate_schema cannot contain duplicate names")
+        return self
+
 
 class TranslateRequest(ApiModel):
     namespace: str | None = Field(default=None, pattern=NAMESPACE_PATTERN)
     sentences: list[str] = Field(default_factory=list, max_length=100)
     queries: list[str] = Field(default_factory=list, max_length=20)
     context: TranslationContext = Field(default_factory=TranslationContext)
+    require_query_support: bool = False
 
     @field_validator("sentences", "queries")
     @classmethod

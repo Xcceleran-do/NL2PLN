@@ -146,3 +146,120 @@ def test_query_indexes_must_map_exactly_to_inputs():
 
     assert result.attempts == 2
     assert "map exactly once" in backend.calls[1]
+
+
+def test_predicate_schema_enforces_arity_and_repairs():
+    wrong_arity = {
+        **GOOD_DRAFT,
+        "statements": [
+            {
+                **GOOD_DRAFT["statements"][0],
+                "atom": {
+                    "predicate": "type",
+                    "arguments": [{"kind": "symbol", "value": "Fido"}],
+                },
+            }
+        ],
+    }
+    backend = FakeBackend([wrong_arity, GOOD_DRAFT])
+    service = make_service(backend)
+
+    result = service.translate(
+        TranslateRequest(
+            sentences=["Fido is a dog."],
+            queries=["What is Fido?"],
+            context=TranslationContext(
+                predicate_schema=[
+                    {
+                        "name": "type",
+                        "arity": 2,
+                        "description": "entity, then its category",
+                    }
+                ]
+            ),
+        )
+    )
+
+    assert result.attempts == 2
+    assert "incorrect predicate arities" in backend.calls[1]
+
+
+def test_required_query_support_repairs_disconnected_topic_entity():
+    article = {"kind": "local", "value": "post_demystifying_zkp"}
+    topic = {"kind": "local", "value": "topic_demystifying_zkp"}
+    variable = {"kind": "variable", "value": "$subject"}
+    technology = {"kind": "symbol", "value": "technology"}
+    high = {"kind": "symbol", "value": "high"}
+    analytical = {"kind": "symbol", "value": "analytical"}
+
+    disconnected = {
+        "statements": [
+            {
+                "kind": "rule",
+                "premises": [
+                    {"predicate": "has_topic", "arguments": [variable, technology]},
+                    {"predicate": "has_complexity", "arguments": [variable, high]},
+                    {"predicate": "has_tone", "arguments": [variable, analytical]},
+                ],
+                "conclusions": [
+                    {"predicate": "has_engagement", "arguments": [variable, high]}
+                ],
+                "source_sentence_indexes": [0],
+            },
+            {
+                "kind": "fact",
+                "atom": {"predicate": "has_topic", "arguments": [topic, technology]},
+                "source_sentence_indexes": [1],
+            },
+            {
+                "kind": "fact",
+                "atom": {"predicate": "has_complexity", "arguments": [topic, high]},
+                "source_sentence_indexes": [1],
+            },
+            {
+                "kind": "fact",
+                "atom": {"predicate": "has_tone", "arguments": [topic, analytical]},
+                "source_sentence_indexes": [1],
+            },
+        ],
+        "queries": [
+            {
+                "atom": {"predicate": "has_engagement", "arguments": [article, high]},
+                "source_query_index": 0,
+            }
+        ],
+    }
+    repaired = {
+        **disconnected,
+        "statements": [
+            disconnected["statements"][0],
+            *[
+                {
+                    **statement,
+                    "atom": {
+                        **statement["atom"],
+                        "arguments": [article, statement["atom"]["arguments"][1]],
+                    },
+                }
+                for statement in disconnected["statements"][1:]
+            ],
+        ],
+    }
+    backend = FakeBackend([disconnected, repaired])
+    service = make_service(backend)
+
+    result = service.translate(
+        TranslateRequest(
+            namespace="task_13",
+            sentences=[
+                "Technological topics with high complexity and analytical tone tend to get high engagement.",
+                "The post discusses a technological topic with high complexity and analytical tone.",
+            ],
+            queries=["Does the post have high engagement?"],
+            require_query_support=True,
+        )
+    )
+
+    assert result.attempts == 2
+    assert "do not structurally support" in backend.calls[1]
+    assert "(has_topic task_13_post_demystifying_zkp technology)" in result.statements[1].source
