@@ -47,9 +47,10 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        bedrock_model = os.getenv("NL2PC_BEDROCK_MODEL_ID", "").strip()
         settings = cls(
             environment=os.getenv("NL2PC_ENVIRONMENT", "production"),
-            model=os.getenv("NL2PC_MODEL", ""),
+            model=f"bedrock/{bedrock_model}" if bedrock_model else "",
             temperature=_float_env("NL2PC_TEMPERATURE", 0.0, 0.0, 2.0),
             max_output_tokens=_int_env("NL2PC_MAX_OUTPUT_TOKENS", 4_096, 256, 32_768),
             provider_retries=_int_env("NL2PC_PROVIDER_RETRIES", 1, 0, 5),
@@ -100,7 +101,7 @@ class Settings:
             raise ValueError("NL2PC_ALLOWED_HOSTS cannot be empty")
         if self.environment != "test":
             if not self.model:
-                raise ValueError("NL2PC_MODEL is required")
+                raise ValueError("NL2PC_BEDROCK_MODEL_ID is required")
             if not self.api_keys:
                 raise ValueError("NL2PC_API_KEYS must contain at least one owner:secret entry")
 

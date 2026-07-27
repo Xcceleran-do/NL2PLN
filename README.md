@@ -40,9 +40,9 @@ PeTTa semantics as the final executable contract.
 Copy `.env.example` to `.env`. Required production values are:
 
 ```dotenv
-NL2PC_MODEL=gemini/gemini-2.5-flash
+NL2PC_BEDROCK_MODEL_ID=deepseek.v3.2
 NL2PC_API_KEYS=mindplex:GENERATE_AT_LEAST_32_RANDOM_CHARACTERS
-GEMINI_API_KEY=google-ai-studio-key
+AWS_REGION=us-east-1
 ```
 
 `NL2PC_API_KEYS` is an owner-to-secret allowlist. Clients send only the secret:
