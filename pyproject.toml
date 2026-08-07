@@ -8,7 +8,7 @@ dependencies = [
     "boto3>=1.42,<2",
     "dspy>=3.0.4,<4",
     "fastapi>=0.115,<1",
-    "gunicorn>=23,<27",
+    "gunicorn>=26,<27",
     "pydantic>=2.10,<3",
     "uvicorn>=0.34,<1",
 ]

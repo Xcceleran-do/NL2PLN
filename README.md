@@ -35,25 +35,78 @@ in [LINC](https://arxiv.org/abs/2310.15164), and constrained-output work such as
 uses resources such as [FOLIO](https://github.com/Yale-LILY/FOLIO) while keeping
 PeTTa semantics as the final executable contract.
 
+## Deployment readiness
+
+The typed AST, compiler, validation, repair, authentication, request limits, and
+container hardening are suitable for the supported `pettachainer.horn.v1`
+contract. Before deploying a release, run the tests and one authenticated
+`/v1/translate` request against the configured Bedrock model. `/health` checks
+the process and `/ready` checks configuration; neither endpoint invokes Bedrock.
+
+The current package version is `0.2.0`. Publish and deploy an image tagged
+`0.2.0` rather than reusing the older `0.1.0` release tag.
+
 ## Configuration
 
-Copy `.env.example` to `.env`. Required production values are:
+Copy `.env.example` to `.env`.
+
+### Mandatory
+
+| Variable | Recommended value | Purpose |
+| --- | --- | --- |
+| `NL2PC_BEDROCK_MODEL_ID` | `deepseek.v3.2` | Bedrock model used for typed translation. |
+| `NL2PC_API_KEYS` | `pettachainer:GENERATED_SECRET` | Comma-separated `owner:secret` allowlist. Every secret must contain at least 32 characters. |
+| `NL2PC_ALLOWED_HOSTS` | `localhost,127.0.0.1,nl2pln` | Accepted HTTP hostnames. Add the production service DNS name when it differs. |
+| `AWS_REGION` | `us-east-1` | Region in which DeepSeek V3.2 is available. |
+
+The runtime also needs AWS credentials with permission to invoke the selected
+Bedrock model. Use an ECS task role, EC2 instance role, or another standard AWS
+credential provider in production. Static access keys are only needed for local
+Docker when no role or AWS profile is available.
+
+Generate a secret, for example:
+
+```bash
+openssl rand -hex 32
+```
+
+Use that same secret on the two sides of the connection:
 
 ```dotenv
-NL2PC_BEDROCK_MODEL_ID=deepseek.v3.2
-NL2PC_API_KEYS=mindplex:GENERATE_AT_LEAST_32_RANDOM_CHARACTERS
-AWS_REGION=us-east-1
+# NL2PLN environment
+NL2PC_API_KEYS=pettachainer:SAME_GENERATED_SECRET
+
+# PeTTaChainer environment
+PETTACHAINER_NL2PLN_URL=http://nl2pln:8080
+PETTACHAINER_NL2PLN_API_TOKEN=SAME_GENERATED_SECRET
 ```
 
-`NL2PC_API_KEYS` is an owner-to-secret allowlist. Clients send only the secret:
+PeTTaChainer sends only the secret:
 
 ```http
-Authorization: Bearer GENERATE_AT_LEAST_32_RANDOM_CHARACTERS
+Authorization: Bearer SAME_GENERATED_SECRET
 ```
 
-The service defaults to temperature zero, one provider retry, one
-validator-feedback repair, two concurrent translations, a 45-second deadline,
-and a bounded exact-request cache. See `.env.example` for all limits.
+### Optional
+
+| Variable | Default | Purpose |
+| --- | ---: | --- |
+| `NL2PC_ENVIRONMENT` | `production` | Use `test` only in automated tests. |
+| `NL2PC_EXPOSE_DOCS` | `false` | Exposes OpenAPI and Swagger UI when enabled. |
+| `NL2PC_TEMPERATURE` | `0` | Model sampling temperature. |
+| `NL2PC_MAX_OUTPUT_TOKENS` | `4096` | Maximum generated tokens. |
+| `NL2PC_PROVIDER_RETRIES` | `1` | Model-provider retries. |
+| `NL2PC_REPAIR_ATTEMPTS` | `1` | Validator-feedback repair attempts. |
+| `NL2PC_REQUEST_TIMEOUT_SECONDS` | `45` | Translation request deadline. The image supports the Mindplex override of `110`; keep custom values below the image's 120-second worker timeout and the caller and ingress timeouts. |
+| `NL2PC_MAX_CONCURRENT_REQUESTS` | `2` | Concurrent translations per container. |
+| `NL2PC_REQUESTS_PER_MINUTE` | `30` | Per-owner, per-container request limit. Enforce a shared limit at the gateway when running multiple replicas. |
+| `NL2PC_MAX_REQUEST_BYTES` | `262144` | Maximum HTTP request body size. |
+| `NL2PC_MAX_TOTAL_INPUT_CHARS` | `100000` | Combined input-character limit. |
+| `NL2PC_CACHE_ENTRIES` | `512` | In-memory exact-request cache capacity; `0` disables it. |
+| `NL2PC_CACHE_TTL_SECONDS` | `86400` | In-memory cache lifetime; `0` disables caching. |
+| `AWS_ACCESS_KEY_ID` | unset | Local AWS credential only. |
+| `AWS_SECRET_ACCESS_KEY` | unset | Local AWS credential only. |
+| `AWS_SESSION_TOKEN` | unset | Required only for temporary local credentials. |
 
 ## Run with Docker
 
@@ -63,6 +116,16 @@ docker compose up --build
 ```
 
 The API listens on `http://127.0.0.1:8080`.
+
+Verify process and configuration readiness:
+
+```bash
+curl -fsS http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:8080/ready
+```
+
+Then run the authenticated translation below. That final request is the check
+that AWS credentials, model access, networking, and structured output all work.
 
 ## Translate
 
