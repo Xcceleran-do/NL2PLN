@@ -263,3 +263,61 @@ def test_required_query_support_repairs_disconnected_topic_entity():
     assert result.attempts == 2
     assert "do not structurally support" in backend.calls[1]
     assert "(has_topic task_13_post_demystifying_zkp technology)" in result.statements[1].source
+
+
+def _passage_draft(indexes_per_statement):
+    """A draft asserting one fact per entry, tagged with the given provenance."""
+    return {
+        "statements": [
+            {
+                "kind": "fact",
+                "atom": {
+                    "predicate": "type",
+                    "arguments": [
+                        {"kind": "symbol", "value": name},
+                        {"kind": "symbol", "value": "dog"},
+                    ],
+                },
+                "source_sentence_indexes": indexes,
+            }
+            for name, indexes in zip(("Fido", "Rex", "Bella"), indexes_per_statement)
+        ],
+        "queries": [],
+    }
+
+
+def test_multi_sentence_passage_keeps_its_single_input_index():
+    # A caller passing a whole passage as one item is the normal case for
+    # PeTTaChainer's add-knowledge endpoint. The model numbers the sentences it
+    # found inside that item, which points at input positions that do not exist.
+    # Only position 0 can be the source, so the translation must survive with
+    # every statement attributed there rather than being rejected outright.
+    backend = FakeBackend([_passage_draft([[0], [1], [2]])])
+    service = make_service(backend)
+
+    result = service.translate(
+        TranslateRequest(sentences=["Fido is a dog. Rex is a dog. Bella is a dog."])
+    )
+
+    assert len(result.statements) == 3
+    assert [item.source_sentence_indexes for item in result.statements] == [[0], [0], [0]]
+    # Repaired in place, so no second model call was billed.
+    assert result.attempts == 1
+    assert len(backend.calls) == 1
+
+
+def test_out_of_range_index_still_fails_when_several_items_are_sent():
+    # With more than one item the model's intent is genuinely ambiguous, so a bad
+    # index has to stay an error: silently moving it would attribute a statement
+    # to the wrong sentence.
+    backend = FakeBackend([_passage_draft([[0], [7], [1]]), _passage_draft([[0], [1], [1]])])
+    service = make_service(backend)
+
+    result = service.translate(
+        TranslateRequest(sentences=["Fido is a dog.", "Rex is a dog."])
+    )
+
+    assert result.attempts == 2
+    feedback = backend.calls[1]
+    assert "[7]" in feedback
+    assert "must be between 0 and 1" in feedback

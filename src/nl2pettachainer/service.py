@@ -61,6 +61,7 @@ class TranslationService:
         for attempt in range(1, self.repair_attempts + 2):
             draft, usage = self.backend.translate(request, feedback=feedback)
             try:
+                self._normalize_single_item_provenance(request, draft)
                 self._validate_draft_mapping(request, draft)
                 statements, queries = compile_translation(draft, namespace)
                 if request.sentences and not statements:
@@ -92,6 +93,28 @@ class TranslationService:
         raise ContractError(f"translation remained invalid after repair: {last_error}")
 
     @staticmethod
+    def _normalize_single_item_provenance(request: TranslateRequest, draft) -> None:
+        """Repair sentence provenance when the input holds exactly one item.
+
+        Callers routinely pass a whole passage as a single item -- PeTTaChainer's
+        add-knowledge endpoint always does. Models then tend to number the
+        sentences they found inside that passage, producing indexes 1, 2, ... that
+        no input position corresponds to, and the whole translation is rejected
+        even though every statement is correct.
+
+        With one input item there is nothing to disambiguate: 0 is the only
+        position any statement can come from, so rewriting the provenance is
+        restoring the one truthful answer rather than guessing at intent. Requests
+        carrying several items keep strict validation, because there a wrong index
+        genuinely does attribute a statement to the wrong sentence.
+        """
+        if len(request.sentences) != 1:
+            return
+        for statement in draft.statements:
+            if statement.source_sentence_indexes != [0]:
+                statement.source_sentence_indexes = [0]
+
+    @staticmethod
     def _validate_draft_mapping(request: TranslateRequest, draft) -> None:
         expected_query_indexes = set(range(len(request.queries)))
         actual_query_indexes = {item.source_query_index for item in draft.queries}
@@ -107,7 +130,20 @@ class TranslationService:
                 if index < 0 or index >= len(request.sentences)
             ]
             if invalid_indexes:
-                raise ContractError(f"statement provenance indexes are out of range: {invalid_indexes}")
+                # The message doubles as the repair prompt, so it has to say what
+                # the valid range is and why. The common failure is a caller
+                # passing a whole passage as one item: the model then numbers the
+                # sentences it found inside that item instead of the item itself,
+                # and a bare "out of range" gives it nothing to correct toward.
+                count = len(request.sentences)
+                raise ContractError(
+                    f"statement provenance indexes are out of range: {invalid_indexes}; "
+                    f"the sentences input holds {count} "
+                    f"item{'' if count == 1 else 's'}, so every index must be "
+                    f"between 0 and {count - 1}. Index the input list itself, not "
+                    "the sentences inside one item: statements drawn from a "
+                    "multi-sentence item all repeat that item's index."
+                )
 
         schema = {spec.name: spec for spec in request.context.predicate_schema}
         if schema or request.context.predicates:

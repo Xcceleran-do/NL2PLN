@@ -57,11 +57,21 @@ class TruthValue(ApiModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
+SENTENCE_INDEX_DESCRIPTION = (
+    "Zero-based positions in the sentences input list that this statement came "
+    "from. Never the position of a sentence within one list item: when a single "
+    "item holds several sentences, every statement from it repeats that item's "
+    "index."
+)
+
+
 class FactDraft(ApiModel):
     kind: Literal["fact"]
     atom: Atom
     truth: TruthValue = Field(default_factory=lambda: TruthValue(strength=1.0, confidence=1.0))
-    source_sentence_indexes: list[int] = Field(default_factory=list, max_length=100)
+    source_sentence_indexes: list[int] = Field(
+        default_factory=list, max_length=100, description=SENTENCE_INDEX_DESCRIPTION
+    )
 
 
 class RuleDraft(ApiModel):
@@ -69,7 +79,9 @@ class RuleDraft(ApiModel):
     premises: list[Atom] = Field(min_length=1, max_length=32)
     conclusions: list[Atom] = Field(min_length=1, max_length=32)
     truth: TruthValue = Field(default_factory=lambda: TruthValue(strength=1.0, confidence=1.0))
-    source_sentence_indexes: list[int] = Field(default_factory=list, max_length=100)
+    source_sentence_indexes: list[int] = Field(
+        default_factory=list, max_length=100, description=SENTENCE_INDEX_DESCRIPTION
+    )
 
 
 StatementDraft = Annotated[Union[FactDraft, RuleDraft], Field(discriminator="kind")]

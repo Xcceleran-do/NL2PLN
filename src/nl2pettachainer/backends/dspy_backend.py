@@ -29,7 +29,15 @@ class PeTTaTranslationSignature(dspy.Signature):
 
     Facts must be ground. Rules must bind every conclusion variable in at least
     one premise. Queries contain exactly one atom and use source_query_index to
-    map to the input question. Use STV 1/1 for unqualified assertions; lower
+    map to the input question.
+
+    Every source_sentence_indexes entry is a zero-based position in the
+    sentences input list. It is never the position of a sentence inside one list
+    item. A caller may pass a whole passage as a single item, so when one item
+    contains several sentences, every statement drawn from it repeats that one
+    item's index. With a single input item the only valid index is 0.
+
+    Use STV 1/1 for unqualified assertions; lower
     values only when the input explicitly expresses uncertainty. If the contract
     cannot represent a nuance faithfully, emit a warning rather than inventing
     an approximation.
