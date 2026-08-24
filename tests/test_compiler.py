@@ -66,7 +66,8 @@ def test_compiler_emits_canonical_server_sources_and_stable_ids():
     statements, queries = compile_translation(translation, "doc_1")
 
     assert '(length doc_1_article "short value")' in statements[0].source
-    assert "(Implication (Premises" in statements[1].source
+    assert "(Implication (length" in statements[1].source
+    assert "Premises" not in statements[1].source
     assert statements[0].idempotency_key
     assert queries[0].source == "(: $proof (engagement doc_1_article $level) $tv)"
 

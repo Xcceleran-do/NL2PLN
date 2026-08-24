@@ -75,9 +75,24 @@ def _compile_rule(item: RuleDraft, namespace: str) -> str:
     unbound = conclusion_variables - premise_variables
     if unbound:
         raise ContractError(f"conclusion variables are not bound by premises: {sorted(unbound)}")
-    premises = " ".join(_compile_atom(atom, namespace) for atom in item.premises)
-    conclusions = " ".join(_compile_atom(atom, namespace) for atom in item.conclusions)
-    return f"(Implication (Premises {premises}) (Conclusions {conclusions}))"
+    return (
+        f"(Implication {_compile_rule_side(item.premises, namespace)} "
+        f"{_compile_rule_side(item.conclusions, namespace)})"
+    )
+
+
+def _compile_rule_side(atoms, namespace: str) -> str:
+    """One side of an Implication.
+
+    PeTTaChainer takes the antecedent and consequent directly, so a single
+    conjunct is emitted bare and a conjunction is wrapped in an explicit And.
+    """
+    if not atoms:
+        raise ContractError("an implication side cannot be empty")
+    compiled = [_compile_atom(atom, namespace) for atom in atoms]
+    if len(compiled) == 1:
+        return compiled[0]
+    return f"(And {' '.join(compiled)})"
 
 
 def _compile_atom(atom: Atom, namespace: str) -> str:

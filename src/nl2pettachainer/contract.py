@@ -84,20 +84,40 @@ def _parse(source: str):
         raise ContractError(str(exc)) from exc
 
 
+def _rule_side(side, label: str) -> list:
+    """The conjuncts of one implication side.
+
+    PeTTaChainer's ``Implication`` takes its antecedent and consequent directly:
+    a single conjunct is a bare atom and a conjunction is an explicit ``And``.
+    The retired ``(Premises ...)``/``(Conclusions ...)`` wrappers are named in
+    the rejection because a rule written that way still parses -- as a
+    one-conjunct side whose only conjunct is the wrapper -- so it would be
+    stored happily by the reasoner and then never fire.
+    """
+    if not isinstance(side, list) or not side:
+        raise ContractError(f"{label} must be a non-empty expression")
+    head = side[0]
+    if head in {"Premises", "Conclusions"}:
+        raise ContractError(
+            "Implication takes its antecedent and consequent directly; "
+            "use And for a conjunction instead of Premises/Conclusions"
+        )
+    if head == "And":
+        if len(side) < 2:
+            raise ContractError(f"{label} cannot be an empty And")
+        return list(side[1:])
+    return [side]
+
+
 def _validate_rule(expression: list) -> None:
     if len(expression) != 3:
-        raise ContractError("Implication requires Premises and Conclusions")
-    premises, conclusions = expression[1], expression[2]
-    if not isinstance(premises, list) or not premises or premises[0] != "Premises":
-        raise ContractError("rule requires a Premises expression")
-    if not isinstance(conclusions, list) or not conclusions or conclusions[0] != "Conclusions":
-        raise ContractError("rule requires a Conclusions expression")
-    if len(premises) < 2 or len(conclusions) < 2:
-        raise ContractError("Premises and Conclusions cannot be empty")
-    for atom in premises[1:] + conclusions[1:]:
+        raise ContractError("Implication requires exactly an antecedent and a consequent")
+    premises = _rule_side(expression[1], "implication antecedent")
+    conclusions = _rule_side(expression[2], "implication consequent")
+    for atom in premises + conclusions:
         _validate_atom(atom, allow_variables=True)
-    premise_variables = _variables(premises[1:])
-    conclusion_variables = _variables(conclusions[1:])
+    premise_variables = _variables(premises)
+    conclusion_variables = _variables(conclusions)
     unbound = conclusion_variables - premise_variables
     if unbound:
         raise ContractError(f"conclusion variables are not bound by premises: {sorted(unbound)}")

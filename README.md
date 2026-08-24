@@ -20,8 +20,9 @@ natural language
 ```
 
 The model cannot choose executable operators or emit raw MeTTa. The compiler
-supports ground facts, Horn rules with explicit `Premises` and `Conclusions`,
-bounded `STV` values, typed terms, and one atom per query. Constructs outside
+supports ground facts, Horn rules written in PeTTaChainer's direct
+`(Implication antecedent consequent)` form where a conjunctive side is an
+explicit `And`, bounded `STV` values, typed terms, and one atom per query. Constructs outside
 `pettachainer.horn.v1` are rejected instead of approximated silently.
 When `context.predicates` is non-empty it is a strict ontology allowlist, not a
 suggestion; an out-of-vocabulary model result is rejected and repaired once.

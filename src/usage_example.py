@@ -139,16 +139,26 @@ def flatten_top_level_and(items):
 
 
 def normalize_implication_side(expr, wrapper):
+    """Normalize one side of an Implication to PeTTaChainer's direct form.
+
+    PeTTaChainer takes the antecedent and consequent directly: a single conjunct
+    is a bare expression and a conjunction is an explicit ``And``. The retired
+    ``(Premises ...)``/``(Conclusions ...)`` wrappers are still unwrapped here so
+    that an LLM which emits the old shape is repaired rather than rejected.
+    """
     parts = split_top_level(expr)
     if parts and parts[0] == wrapper:
         items = parts[1:]
     else:
         items = [expr]
 
-    if wrapper == "Premises":
-        items = flatten_top_level_and(items)
+    items = flatten_top_level_and(items)
 
-    return f"({wrapper} {' '.join(items)})"
+    if not items:
+        raise ValueError(f"an Implication {wrapper} side cannot be empty")
+    if len(items) == 1:
+        return items[0]
+    return f"(And {' '.join(items)})"
 
 
 def normalize_pln_statement(stmt):
