@@ -107,3 +107,55 @@ def test_signed_conjunction_through_native_pln():
     assert not trace.error and [query.side for query in trace.queries] == ["query", "complement"]
     decision = classify(program, trace, search, "bounded-owa-v1")
     assert (decision.status, decision.label) == ("deductive", "True")
+
+
+NAMES = ModelInput(
+    "", ("Ivy does not follow North Star.", "North Star is bright."),
+    ("If someone sees Ivy and North Star is bright then they visit North Star.",),
+    "Ivy does not follow North Star.",
+)
+NAMED = {
+    "F1": "!follows(ivy,north star)", "F2": "bright(north star)",
+    "R1": "sees($x,ivy) & bright(north star) -> visits($x,north star)",
+    "Q": "!follows(ivy,north star)",
+}
+
+
+def named_draft(version=compact.VERSION_V2, **changes):
+    completion = Completion(raw=json.dumps(NAMED | changes), finish_reason="eos")
+    return parse_draft(request_for(NAMES), completion, compact_facts=2, compact_version=version)
+
+
+def test_v2_entity_identity_and_rule_scope():
+    assert prompt_digest(compact.VERSION) != prompt_digest(compact.VERSION_V2)
+    chat = render(NAMES, compact.VERSION_V2)
+    assert json.loads(chat.user)["Q"] == NAMES.question
+    assert "subject,object" in chat.system and "helps(jo,red_fox)" in chat.system
+    draft = named_draft()
+    program = compile_program(draft)
+    assert "(Not (follows ivy north_star))" in program.statements[0]
+    assert "(bright north_star)" in program.statements[1]
+    assert "(And (sees $x ivy) (bright north_star)) (visits $x north_star)" in program.statements[2]
+    assert program.query == "(: $proof (Not (follows ivy north_star)) $tv)"
+    assert draft.queries[0].atom.arguments[1].kind == "symbol"
+    assert compile_program(named_draft()) == program
+    with pytest.raises(ValueError):
+        named_draft(compact.VERSION)
+
+
+@pytest.mark.parametrize("change", [
+    {"Q": "!follows(ivy,north_star)"}, {"F1": "follows(ivy,north_star)"},
+    {"R1": "sees($x,north_star) -> visits($x,ivy)"},
+])
+def test_v2_rejects_normalization_collisions_in_either_order(change):
+    with pytest.raises(ValueError, match="collision"):
+        named_draft(**change)
+
+
+@pytest.mark.parametrize("value", [
+    "$north star", "north $x", "north\tstar", "north (star)", "north!star",
+    "a) (eval x", "x -> y", "north " + "s" * 128,
+])
+def test_v2_rejects_invalid_terms(value):
+    with pytest.raises(ValueError):
+        named_draft(Q=f"follows(ivy,{value})")

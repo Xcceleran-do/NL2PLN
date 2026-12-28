@@ -55,11 +55,14 @@ class Translation(Settings):
 
 def translate(
     request: TranslateRequest, inference: Inference, *, compact_facts: int | None = None,
+    compact_version: str = compact.VERSION,
 ) -> Translation:
     if inference.error:
         return Translation(error=inference.error)
     try:
-        draft = parse_draft(request, inference.completion, compact_facts=compact_facts)
+        draft = parse_draft(
+            request, inference.completion, compact_facts=compact_facts, compact_version=compact_version,
+        )
     except (ValueError, RecursionError) as exc:
         return Translation(error=ExecutionError(type=type(exc).__name__, message=str(exc)))
     start = perf_counter()
@@ -143,8 +146,12 @@ class Augmented:
         }
 
     def _translate(self, inputs: ModelInput, inference: Inference) -> Translation:
-        facts = len(inputs.facts) if self.prompt_version == compact.VERSION else None
-        return translate(request_for(inputs), inference, compact_facts=facts)
+        request = request_for(inputs)
+        if self.prompt_version in compact.PROMPTS:
+            return translate(
+                request, inference, compact_facts=len(inputs.facts), compact_version=self.prompt_version,
+            )
+        return translate(request, inference)
 
     def predict(self, inputs: ModelInput, backend: Backend, settings: Generation) -> dict:
         start = perf_counter()
