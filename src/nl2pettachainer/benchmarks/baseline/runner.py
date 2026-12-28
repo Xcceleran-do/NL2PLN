@@ -1,138 +1,30 @@
-"""Single-writer, ordered inference over a verified ProofWriter manifest."""
+"""Bare language model inference over an ordered manifest."""
 
-from __future__ import annotations
-
-import hashlib
-import json
-import os
-import platform
-import subprocess
-import sys
-from datetime import datetime, timezone
-from importlib.metadata import version
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from time import perf_counter
-from typing import Literal
 
-from ..inference import Backend, ExecutionError, Generation, Inference, Settings, invoke
-from ..proofwriter import Example, Label, parse_object
-from ..sampling import load_manifest
+from ..execution import Prediction as BasePrediction, execute
+from ..inference import Backend, Generation, invoke
+from ..proofwriter import ModelInput
 from .prompt import PROMPT_SHA256, VERSION, Status, build_prompt, parse_answer
 
 
-class Prediction(Settings):
-    example_id: str
-    config_sha256: str
-    synthetic: bool
-    seed: int
-    attempts: Literal[1] = 1
+class Prediction(BasePrediction):
     status: Status
-    predicted_label: Label | None
-    inference: Inference
 
 
-def _identity(backend: Backend, generation: Generation, manifest_hash: str) -> dict:
-    package = Path(__file__).resolve().parents[1]
-    revision = subprocess.check_output(
-        ["git", "-C", str(package), "rev-parse", "HEAD"], text=True
-    ).strip()
-    code = hashlib.sha256()
-    for path in sorted(package.rglob("*.py")):
-        code.update(path.relative_to(package).as_posix().encode() + b"\0" + path.read_bytes())
-    return {
-        "schema": 1,
-        "backend": backend.name,
-        "synthetic": backend.synthetic,
-        "model": backend.config.model_dump(mode="json"),
-        "generation": generation.model_dump(mode="json"),
-        "prompt_version": VERSION,
-        "prompt_sha256": PROMPT_SHA256,
-        "manifest_sha256": manifest_hash,
-        "repository_revision": revision,
-        "benchmark_code_sha256": code.hexdigest(),
-        "python": platform.python_version(),
-        "pydantic": version("pydantic"),
-        "machine": platform.machine(),
-        "system": platform.system(),
-    }
+class Baseline:
+    row_type = Prediction
 
+    def metadata(self) -> dict:
+        return {"prompt_version": VERSION, "prompt_sha256": PROMPT_SHA256}
 
-def _save(path: Path, data: dict) -> None:
-    temp = path.with_suffix(".tmp")
-    with temp.open("w", encoding="utf-8") as stream:
-        json.dump(data, stream, indent=2, sort_keys=True, allow_nan=False)
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    temp.replace(path)
+    def predict(self, inputs: ModelInput, backend: Backend, settings: Generation) -> dict:
+        inference = invoke(backend, build_prompt(inputs), settings)
+        status, label = parse_answer(inference)
+        return dict(status=status, predicted_label=label, inference=inference)
 
-
-def _seed(base: int, position: int) -> int:
-    # Position is stable under resume. It is never supplied as message content.
-    return (base + position) % 2**32
-
-
-def _recover(path: Path, examples: list[Example], config: dict, config_hash: str) -> int:
-    """Only a verified prefix can resume. Preserve interrupted final bytes separately."""
-    seen = set()
-    with path.open("r+b") as stream:
-        while line := stream.readline():
-            terminated = line.endswith(b"\n")
-            try:
-                obj = parse_object(line.decode("utf-8"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                if terminated:
-                    raise
-                # A process can die halfway through a JSONL write.
-                with NamedTemporaryFile(
-                    dir=path.parent, prefix=f"predictions.{len(seen)}.", suffix=".partial",
-                    delete=False,
-                ) as saved:
-                    saved.write(line)
-                    saved.flush()
-                    os.fsync(saved.fileno())
-                stream.truncate(stream.tell() - len(line))
-                break
-            row = Prediction.model_validate(obj)
-            position = len(seen)
-            if row.example_id in seen:
-                raise ValueError(f"duplicate prediction {row.example_id}")
-            if position >= len(examples) or examples[position].id != row.example_id:
-                raise ValueError(f"prediction order mismatch at position {position}")
-            if (
-                row.config_sha256 != config_hash
-                or row.seed != _seed(config["generation"]["seed"], position)
-                or row.synthetic != config["synthetic"]
-                or parse_answer(row.inference) != (row.status, row.predicted_label)
-            ):
-                raise ValueError(f"inconsistent prediction at position {position}")
-            seen.add(row.example_id)
-            if not terminated:
-                stream.write(b"\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    return len(seen)
-
-
-def _initialize(backend: Backend, metadata: dict, path: Path, start: int, limit: int) -> None:
-    session = {
-        "started_utc": datetime.now(timezone.utc).isoformat(),
-        "start_index": start,
-        "limit": limit,
-    }
-    before = perf_counter()
-    try:
-        runtime = backend.initialize()
-        if metadata.setdefault("runtime", runtime) != runtime:
-            raise ValueError("backend runtime, hardware or dependency versions changed")
-    except Exception as exc:
-        session["error"] = ExecutionError(type=type(exc).__name__, message=str(exc)).model_dump()
-        raise RuntimeError(f"backend initialization failed: {exc}") from exc
-    finally:
-        session["initialization_seconds"] = perf_counter() - before
-        metadata["sessions"].append(session)
-        _save(path, metadata)
+    def consistent(self, row: BasePrediction, inputs: ModelInput, config: dict) -> bool:
+        return parse_answer(row.inference) == (row.status, row.predicted_label)
 
 
 def run(
@@ -145,60 +37,6 @@ def run(
     limit: int | None = None,
     resume: bool = False,
 ) -> int:
-    """Run at most the first limit entries, counting previously persisted rows."""
-    import fcntl  # Linux/Kaggle advisory lock, released even on process termination.
-
-    digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
-    examples = load_manifest(root, manifest)
-    if hashlib.sha256(manifest.read_bytes()).hexdigest() != digest:
-        raise ValueError("manifest changed during verification")
-    stop = len(examples) if limit is None else limit
-    if not 1 <= stop <= len(examples):
-        raise ValueError(f"limit must be between 1 and {len(examples)}")
-    if getattr(backend.config, "thinking", None) is not False:
-        raise ValueError("the bare baseline requires thinking disabled")
-    config = _identity(backend, generation, digest)
-    config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
-    run_file = output / "run.json"
-    predictions = output / "predictions.jsonl"
-    if not resume:
-        output.mkdir(parents=True, exist_ok=False)
-    with (output / ".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if resume:
-            metadata = parse_object(run_file.read_text(encoding="utf-8"))
-            if metadata.get("config") != config or not isinstance(metadata.get("sessions"), list):
-                raise ValueError("resume configuration mismatch")
-            if predictions.stat().st_size and "runtime" not in metadata:
-                raise ValueError("missing backend runtime metadata for existing predictions")
-            start = _recover(predictions, examples, config, config_hash)
-            if stop < start:
-                raise ValueError("limit is below the number of completed predictions")
-            if stop == start:
-                return start
-        else:
-            metadata = {"config": config, "sessions": []}
-            predictions.touch(exist_ok=False)
-            _save(run_file, metadata)
-            start = 0
-
-        _initialize(backend, metadata, run_file, start, stop)
-        with predictions.open("ab") as stream:
-            for position in range(start, stop):
-                example = examples[position]
-                seed = _seed(generation.seed, position)
-                settings = generation.model_copy(update={"seed": seed})
-                inference = invoke(backend, build_prompt(example.inputs), settings)
-                status, label = parse_answer(inference)
-                row = Prediction(
-                    example_id=example.id, config_sha256=config_hash,
-                    synthetic=backend.synthetic, seed=seed,
-                    status=status, predicted_label=label, inference=inference,
-                )
-                stream.write((row.model_dump_json() + "\n").encode())
-                stream.flush()
-                os.fsync(stream.fileno())
-                print(f"{position + 1}/{stop} {status}", file=sys.stderr, flush=True)
-                if inference.error:
-                    raise RuntimeError(f"backend error saved at position {position}, stopping")
-    return stop
+    return execute(
+        Baseline(), root, manifest, output, backend, generation, limit=limit, resume=resume,
+    )
