@@ -81,6 +81,31 @@ def _seed(base: int, position: int) -> int:
     return (base + position) % 2**32
 
 
+def config_digest(config: dict) -> str:
+    return hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+
+
+def validate_prediction(
+    obj: dict, examples: list[Example], seen: set[str], config: dict,
+    config_hash: str, pipeline: Pipeline,
+) -> Prediction:
+    """Pure validation shared by writer recovery and offline scoring."""
+    row = pipeline.row_type.model_validate(obj)
+    position = len(seen)
+    if row.example_id in seen:
+        raise ValueError(f"duplicate prediction {row.example_id}")
+    if position >= len(examples) or examples[position].id != row.example_id:
+        raise ValueError(f"prediction order mismatch at position {position}")
+    if (
+        row.config_sha256 != config_hash
+        or row.seed != _seed(config["generation"]["seed"], position)
+        or row.synthetic != config["synthetic"]
+        or not pipeline.consistent(row, examples[position].inputs, config)
+    ):
+        raise ValueError(f"inconsistent prediction at position {position}")
+    return row
+
+
 def _recover(path: Path, examples: list[Example], config: dict, config_hash: str, pipeline: Pipeline) -> int:
     """Only a verified prefix can resume. Preserve interrupted final bytes separately."""
     seen = set()
@@ -102,19 +127,7 @@ def _recover(path: Path, examples: list[Example], config: dict, config_hash: str
                     os.fsync(saved.fileno())
                 stream.truncate(stream.tell() - len(line))
                 break
-            row = pipeline.row_type.model_validate(obj)
-            position = len(seen)
-            if row.example_id in seen:
-                raise ValueError(f"duplicate prediction {row.example_id}")
-            if position >= len(examples) or examples[position].id != row.example_id:
-                raise ValueError(f"prediction order mismatch at position {position}")
-            if (
-                row.config_sha256 != config_hash
-                or row.seed != _seed(config["generation"]["seed"], position)
-                or row.synthetic != config["synthetic"]
-                or not pipeline.consistent(row, examples[position].inputs, config)
-            ):
-                raise ValueError(f"inconsistent prediction at position {position}")
+            row = validate_prediction(obj, examples, seen, config, config_hash, pipeline)
             seen.add(row.example_id)
             if not terminated:
                 stream.write(b"\n")
@@ -167,7 +180,7 @@ def execute(
     if getattr(backend.config, "thinking", None) is not False:
         raise ValueError("the benchmark requires thinking disabled")
     config = _identity(backend, generation, digest, pipeline)
-    config_hash = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+    config_hash = config_digest(config)
     run_file = output / "run.json"
     predictions = output / "predictions.jsonl"
     if not resume:
