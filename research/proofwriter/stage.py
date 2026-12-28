@@ -1,0 +1,60 @@
+"""Prepare a private Kaggle CLI folder. Submission is a separate explicit command."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from zipfile import ZipFile
+
+HERE = Path(__file__).resolve().parent
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--authorized-private-processing", action="store_true", required=True)
+    parser.add_argument("--reviewed-smoke", type=Path, help="enable pilot only after smoke review")
+    parser.add_argument("--restore", type=Path, help="restore an interrupted smoke or approved pilot")
+    parser.add_argument("--source", help="private owner/kernel providing the restore archive")
+    args = parser.parse_args()
+    if args.reviewed_smoke and args.restore:
+        parser.error("choose one checkpoint")
+    metadata = json.loads((HERE / "kernel-metadata.json").read_text())
+    notebook = json.loads((HERE / metadata["code_file"]).read_text())
+    config = notebook["cells"][1]
+    code = "".join(config["source"])
+    if not metadata["is_private"] or metadata["machine_shape"] != "NvidiaTeslaT4":
+        parser.error("expected private T4 notebook")
+    code = code.replace("AUTHORIZED = False", "AUTHORIZED = True")
+    archive = args.reviewed_smoke or args.restore
+    if archive:
+        with ZipFile(archive) as z:
+            state = json.loads(z.read("smoke-status.json"))
+            recovering_pilot = "pilot-status.json" in z.namelist()
+            if recovering_pilot and not args.source:
+                parser.error("supply the interrupted private pilot notebook with --source")
+            if recovering_pilot and args.reviewed_smoke:
+                parser.error("use --restore for interrupted pilot checkpoints")
+            if args.reviewed_smoke or recovering_pilot:
+                info = json.loads(z.read("smoke-evaluation/metrics.json"))["evaluation"]
+                if state["status"] != "complete" or info["synthetic"] or info["evaluated"] != 5:
+                    parser.error("pilot requires a complete, real smoke evaluation")
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        code = code.replace('RESTORE_SHA256 = ""', f'RESTORE_SHA256 = "{digest}"')
+        metadata["kernel_sources"] = [args.source or metadata["id"]]
+        suffix = "pilot" if args.reviewed_smoke else "recovery"
+        if recovering_pilot:
+            suffix = "pilot-recovery"
+        metadata["id"] = metadata["id"].removesuffix("smoke") + suffix
+        metadata["title"] = "PLN ProofWriter " + suffix.replace("-", " ").title()
+        if args.reviewed_smoke or recovering_pilot:
+            code = code.replace("PILOT = False", "PILOT = True")
+    config["source"] = code.splitlines(keepends=True)
+    args.out.mkdir(parents=True, exist_ok=False)
+    for name, obj in [(metadata["code_file"], notebook), ("kernel-metadata.json", metadata)]:
+        (args.out / name).write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n")
+    print(metadata["id"], metadata["machine_shape"], "private", args.out)
+
+
+if __name__ == "__main__":
+    main()
