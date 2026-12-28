@@ -29,12 +29,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--manifest", type=Path, help="verified development manifest for this smoke")
     parser.add_argument("--data", required=True, type=Path)
     args = parser.parse_args()
     saved = args.out / "checkpoint"
     unpack(args.archive, saved)
     print("Archive SHA-256", hashlib.sha256(args.archive.read_bytes()).hexdigest())
-    manifest = args.data / "prepared/dev-100/manifest.json"
+    manifest = args.manifest or args.data / "prepared/dev-100/manifest.json"
+    if json.loads(manifest.read_text())["source"]["split"] != "dev":
+        parser.error("review accepts only development manifests")
     identity = json.loads((saved / "identity.json").read_text())
     if identity["manifest"] != hashlib.sha256(manifest.read_bytes()).hexdigest():
         raise ValueError("downloaded checkpoint references a different manifest")
@@ -42,6 +45,8 @@ def main():
     target = 100 if stage == "pilot" else 5
     status = json.loads((saved / f"{stage}-status.json").read_text())
     print("Notebook status", status)
+    if identity.get("smoke_group"):
+        print("Development validation only", identity["smoke_group"])
     if status["limit"] != target:
         raise ValueError("wrong target")
     report = args.out / "local-evaluation"

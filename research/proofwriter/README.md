@@ -1,8 +1,46 @@
 # Private ProofWriter development run
 
-Run these commands from the workspace containing NL2PLN, data and the shared .venv. Use Kaggle CLI with the authorized account. Keep checkpoints and logs outside Git. The tracked notebook defaults to no authorization and five questions. Staging prepares a separate executable copy. The CLI accelerator request and in-notebook CUDA checks both require two T4s. Both arms and the evaluator use engineering revision 4516ec5cbd7916bcf722c8b804908d97d4e5f710.
+Run these commands from the workspace containing NL2PLN, data and the shared .venv. Use Kaggle CLI with the authorized account. Keep checkpoints and logs outside Git. The tracked notebook defaults to no authorization and five questions. Staging prepares a separate executable copy. The CLI accelerator request and in-notebook CUDA checks both require two T4s. The original runs use engineering revision 4516ec5cbd7916bcf722c8b804908d97d4e5f710.
 
-## Smoke only
+## Compact signed development checks
+
+The two optional private smoke jobs pin research commit `f99dcc45d0b89c1d5e4d5630e595a3055551a19a`.
+Both keep the original generation settings, baseline, token limits, compiler, native search
+and classification. Only the augmented arm opts into `--formalization compact-signed-v1`.
+This replaces DSPy prompt formatting with a single flat JSON translation. Each F key maps
+to one fact, each R key to one rule and Q to the query. For example, a rule may be
+`"R1":"sees($x,bo) & !cold(bo) -> !lonely($x)"`. Input keys determine provenance.
+The signed draft validator and compiler still check the expanded translation.
+Syntax checks cannot establish semantic fidelity. Review the raw translations, bindings,
+entity identity and polarity alongside the input before interpreting any answers.
+
+Stage only in an authorized workspace. Each directory must be new.
+
+```bash
+umask 077
+project=NL2PLN/research/proofwriter
+for group in debug validation; do
+  python "$project/stage.py" --authorized-private-processing --compact-smoke "$group" --out "M6.1/$group"
+done
+```
+
+Debug uses the original five development questions in order. Validation uses five development
+questions from distinct theories outside the frozen 100. Selection uses the first seed
+above 42 satisfying that condition with no stratification. Generation seeds remain 42–46.
+Reconstruct the validation manifest locally if needed in a fresh directory.
+
+```bash
+.venv/bin/python -m nl2pettachainer.benchmarks --root data/proofwriter/raw/proofwriter-dataset-V2020.12.3 \
+  sample --split dev --subset depth-5 --size 5 --stratify none --seed 45 --out M6.1/heldout
+```
+
+Each job has its own notebook ID, scratch directory and ZIP. After separate approval,
+submit each with `kaggle kernels push -p "M6.1/$group" --accelerator NvidiaTeslaT4`.
+For validation, pass `--manifest M6.1/heldout/manifest.json` to the review command below.
+Use fresh review directories. COMPLETE for this manifest means five development questions.
+Both jobs are diagnostic only and cannot supply pilot checkpoints.
+
+## Original smoke only
 
 Confirm private processing and retention rights before staging. Push only once. Do not resubmit an existing queued or running job.
 

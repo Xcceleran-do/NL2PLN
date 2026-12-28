@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--authorized-private-processing", action="store_true", required=True)
+    parser.add_argument("--compact-smoke", choices=("debug", "validation"))
     parser.add_argument("--reviewed-smoke", type=Path, help="enable pilot only after smoke review")
     parser.add_argument("--restore", type=Path, help="restore an interrupted smoke or approved pilot")
     parser.add_argument("--source", help="private owner/kernel providing the restore archive")
@@ -26,11 +27,21 @@ def main():
     if not metadata["is_private"] or metadata["machine_shape"] != "NvidiaTeslaT4":
         parser.error("expected private T4 notebook")
     code = code.replace("AUTHORIZED = False", "AUTHORIZED = True")
+    if args.compact_smoke:
+        if args.reviewed_smoke or (args.restore and not args.source):
+            parser.error("compact smoke accepts only a matching --restore and --source")
+        code = code.replace('COMPACT_SMOKE = ""', f'COMPACT_SMOKE = "{args.compact_smoke}"')
+        metadata["id"] = metadata["id"].removesuffix("smoke") + "compact-v1-" + args.compact_smoke
+        metadata["title"] = "PLN ProofWriter Compact V1 " + args.compact_smoke.title()
     archive = args.reviewed_smoke or args.restore
     if archive:
         with ZipFile(archive) as z:
+            if json.loads(z.read("identity.json")).get("smoke_group") != args.compact_smoke:
+                parser.error("wrong smoke group for this checkpoint")
             state = json.loads(z.read("smoke-status.json"))
             recovering_pilot = "pilot-status.json" in z.namelist()
+            if recovering_pilot and args.compact_smoke:
+                parser.error("compact runs cannot resume a pilot")
             if recovering_pilot and not args.source:
                 parser.error("supply the interrupted private pilot notebook with --source")
             if recovering_pilot and args.reviewed_smoke:
@@ -45,8 +56,12 @@ def main():
         suffix = "pilot" if args.reviewed_smoke else "recovery"
         if recovering_pilot:
             suffix = "pilot-recovery"
-        metadata["id"] = metadata["id"].removesuffix("smoke") + suffix
-        metadata["title"] = "PLN ProofWriter " + suffix.replace("-", " ").title()
+        if args.compact_smoke:
+            metadata["id"] += "-recovery"
+            metadata["title"] += " Recovery"
+        else:
+            metadata["id"] = metadata["id"].removesuffix("smoke") + suffix
+            metadata["title"] = "PLN ProofWriter " + suffix.replace("-", " ").title()
         if args.reviewed_smoke or recovering_pilot:
             code = code.replace("PILOT = False", "PILOT = True")
     config["source"] = code.splitlines(keepends=True)
