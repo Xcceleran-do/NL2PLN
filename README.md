@@ -172,6 +172,9 @@ curl -sS http://127.0.0.1:8080/v1/validate \
 
 ## Development and training
 
+The [ProofWriter guide](docs/proofwriter.md) covers dataset verification,
+the local OWA adapter and reproducible sample manifests.
+
 Production code lives in `src/nl2pettachainer`. The older DSPy optimization
 experiments remain in `src/nl2pln.py`, `src/simba.py`, and `src/gepa_opt.py` and
 are intentionally excluded from the runtime package.
