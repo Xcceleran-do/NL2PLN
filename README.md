@@ -170,7 +170,10 @@ curl -sS http://127.0.0.1:8080/v1/validate \
   }'
 ```
 
-## Development and training
+## Benchmarking
+
+Start with the [end-to-end workflow and offline evaluation guide](docs/evaluation.md).
+Use the same verified manifest for both conditions and keep run outputs outside Git.
 
 The [ProofWriter guide](docs/proofwriter.md) covers dataset verification,
 the local OWA adapter and reproducible sample manifests. The
@@ -178,6 +181,8 @@ the local OWA adapter and reproducible sample manifests. The
 strict answer parsing, resumption and private GPU setup.
 The [native PLN benchmark guide](docs/augmented.md) covers signed translation,
 paired native queries, proof interpretation and resumable execution.
+
+## Development and training
 
 Production code lives in `src/nl2pettachainer`. The older DSPy optimization
 experiments remain in `src/nl2pln.py`, `src/simba.py`, and `src/gepa_opt.py` and
