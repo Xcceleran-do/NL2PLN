@@ -127,3 +127,58 @@ def test_partial_worker_output_survives_timeout():
     assert trace.initialization_seconds == 0.3 and trace.reasoning_seconds == 1
     assert len(trace.queries) == 1
     assert classify(program(HUMAN), trace, Search(), "bounded-owa-v1").status == "timeout"
+
+
+@pytest.mark.parametrize("negative", [False, True])
+def test_v2_accepts_independent_native_support_inside_conjunction(capsys, negative):
+    facts = [
+        "(Not (Windy Pier))", "(Open Pier)", "(Lit Pier)",
+        "(Implication (Windy $x) (Open $x))",
+        "(Implication (And (Open $x) (Lit $x)) (Visible $x))",
+    ]
+    compiled = program(*facts, goal="(Visible Pier)", negative=negative)
+    v1, trace = evaluate(capsys, compiled)
+    assert "merge/revision" in trace.queries[0].raw[0]
+    assert v1.status == "non_deductive"
+    for policy in ("bounded-owa-v2", "abstain-v2"):
+        decision = classify(compiled, trace, Search(), policy)
+        assert decision.status == "deductive"
+        assert decision.label == ("False" if negative else "True")
+
+
+@pytest.mark.parametrize("compiled,status", [
+    (program(MORTAL, RULE, "(Human Plato)", "(Not (Human Zeus))", "(Not (Mortal Zeus))",
+             goal=HUMAN), "non_deductive"),
+    (program("(Not (Human Socrates))", RULE), "non_deductive"),
+    (program(MORTAL, f"(Not {MORTAL})"), "conflict"),
+    (program("(Not (Human Socrates))", "(Not (Wise Socrates))", RULE,
+             "(Implication (Wise $x) (Mortal $x))"), "non_deductive"),
+])
+def test_v2_does_not_credit_unsupported_or_conflicting_native_evidence(capsys, compiled, status):
+    _, trace = evaluate(capsys, compiled)
+    for policy in ("bounded-owa-v2", "abstain-v2"):
+        decision = classify(compiled, trace, Search(), policy)
+        assert decision.status == status and decision.label is None
+
+
+def test_v2_native_negative_conclusion_and_empty_search(capsys):
+    negative = program(HUMAN, "(Implication (Human $x) (Not (Mortal $x)))")
+    _, trace = evaluate(capsys, negative)
+    assert classify(negative, trace, Search(), "bounded-owa-v2").label == "False"
+    empty = program(HUMAN)
+    _, trace = evaluate(capsys, empty)
+    assert classify(empty, trace, Search(), "bounded-owa-v2").label == "Unknown"
+    assert classify(empty, trace, Search(), "abstain-v2").label is None
+
+
+def test_v2_merge_must_not_clear_unrelated_issues(capsys):
+    # An independently established subgoal cannot rescue another false premise.
+    compiled = program(
+        "(Not (Windy Pier))", "(Open Pier)", "(Not (Lit Pier))",
+        "(Implication (Windy $x) (Open $x))",
+        "(Implication (And (Lit $x) (Open $x)) (Visible $x))", goal="(Visible Pier)",
+    )
+    _, trace = evaluate(capsys, compiled)
+    assert "merge/revision" in trace.queries[0].raw[0]
+    decision = classify(compiled, trace, Search(), "bounded-owa-v2")
+    assert decision.status == "non_deductive" and decision.label is None

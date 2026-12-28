@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from ..augmented.policy import ALTERNATIVE
 from .diagnostics import costs, measurements, outcomes, replay
 from .groups import annotations, breakdowns
 from .inputs import Pair, align
@@ -88,7 +89,7 @@ def _write(directory: Path, pair: Pair, seed: int, repetitions: int) -> None:
     gold = [e.label for e in pair.examples]
     theories = [e.theory_id for e in pair.examples]
     policy = pair.augmented.metadata["config"]["options"]["policy"]
-    other = "abstain-v1" if policy == "bounded-owa-v1" else "bounded-owa-v1"
+    other = ALTERNATIVE[policy]
     alternative = [replay(row, other) for row in pair.augmented.rows]
     alt_labels = [r["predicted_label"] for r in alternative]
     mode = "SYNTHETIC VALIDATION ONLY" if pair.synthetic else "Recorded model evaluation"
