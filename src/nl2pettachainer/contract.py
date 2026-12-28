@@ -42,7 +42,7 @@ BLOCKED_HEADS = {
 }
 
 
-def validate_statement(source: str) -> str:
+def validate_statement(source: str, *, signed: bool = False) -> str:
     term = _parse(source)
     if len(term) != 4 or term[0] != ":":
         raise ContractError("statement must have the form (: proof-id type (STV strength confidence))")
@@ -53,20 +53,20 @@ def validate_statement(source: str) -> str:
     if not isinstance(expression, list) or not expression:
         raise ContractError("statement type must be a non-empty expression")
     if expression[0] == "Implication":
-        _validate_rule(expression)
+        _validate_rule(expression, signed=signed)
     else:
-        _validate_atom(expression, allow_variables=False)
+        _validate_literal(expression, allow_variables=False, signed=signed)
     _validate_stv(term[3])
     return source.strip()
 
 
-def validate_query(source: str) -> str:
+def validate_query(source: str, *, signed: bool = False) -> str:
     term = _parse(source)
     if len(term) != 4 or term[0] != ":":
         raise ContractError("query must have the form (: $proof atom $tv)")
     if not isinstance(term[1], str) or not VARIABLE_RE.fullmatch(term[1]):
         raise ContractError("query proof must be a variable")
-    _validate_atom(term[2], allow_variables=True)
+    _validate_literal(term[2], allow_variables=True, signed=signed)
     if not isinstance(term[3], str) or not VARIABLE_RE.fullmatch(term[3]):
         raise ContractError("query truth value must be a variable")
     return source.strip()
@@ -109,13 +109,13 @@ def _rule_side(side, label: str) -> list:
     return [side]
 
 
-def _validate_rule(expression: list) -> None:
+def _validate_rule(expression: list, *, signed: bool) -> None:
     if len(expression) != 3:
         raise ContractError("Implication requires exactly an antecedent and a consequent")
     premises = _rule_side(expression[1], "implication antecedent")
     conclusions = _rule_side(expression[2], "implication consequent")
     for atom in premises + conclusions:
-        _validate_atom(atom, allow_variables=True)
+        _validate_literal(atom, allow_variables=True, signed=signed)
     premise_variables = _variables(premises)
     conclusion_variables = _variables(conclusions)
     unbound = conclusion_variables - premise_variables
@@ -123,12 +123,18 @@ def _validate_rule(expression: list) -> None:
         raise ContractError(f"conclusion variables are not bound by premises: {sorted(unbound)}")
 
 
-def _validate_atom(atom, *, allow_variables: bool) -> None:
+def _validate_literal(atom, *, allow_variables: bool, signed: bool) -> None:
+    if signed and isinstance(atom, list) and atom and atom[0] == "Not":
+        if len(atom) != 2 or not isinstance(atom[1], list):
+            raise ContractError("Not requires exactly one atomic expression")
+        atom = atom[1]
     if not isinstance(atom, list) or not atom:
         raise ContractError("atom must be a non-empty expression")
     head = atom[0]
     if not isinstance(head, str) or not SYMBOL_RE.fullmatch(head):
         raise ContractError("predicate name is invalid")
+    if signed and head in {"Not", "And", "Or", "Implication", "Premises", "Conclusions"}:
+        raise ContractError(f"reserved logical operator {head!r} cannot be an atom")
     if head in BLOCKED_HEADS or head.endswith("!"):
         raise ContractError(f"predicate {head!r} is blocked")
     if len(atom) > 17:
