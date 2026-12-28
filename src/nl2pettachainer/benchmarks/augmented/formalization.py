@@ -13,8 +13,10 @@ from ...models import (
 )
 from ..inference import Chat, Completion, Generation, Settings
 from ..proofwriter import ModelInput, parse_object
+from . import compact
 
 PROMPT_VERSION = "signed-translation-v1"
+VERSIONS = (PROMPT_VERSION, compact.VERSION)
 NAMESPACE = "bench"
 INSTRUCTIONS = """
 Return only a JSON object with the single key "draft". Do not use Markdown or explain.
@@ -62,16 +64,34 @@ def format_request(request: TranslateRequest) -> Chat:
     return Chat(system["content"] + INSTRUCTIONS, user["content"])
 
 
+def render(inputs: ModelInput, version: str) -> Chat:
+    request = request_for(inputs)
+    if version == compact.VERSION:
+        return compact.format_chat(request, len(inputs.facts))
+    if version != PROMPT_VERSION:
+        raise ValueError("unsupported formalization version")
+    return format_request(request)
+
+
+def prompt_digest(version: str) -> str:
+    probe = ModelInput("A.", ("A.",), (), "B.")
+    return chat_digest(render(probe, version))
+
+
 def chat_digest(chat: Chat) -> str:
     return hashlib.sha256(f"{chat.system}\0{chat.user}".encode()).hexdigest()
 
 
-def parse_draft(request: TranslateRequest, completion: Completion) -> SignedTranslationDraft:
+def parse_draft(
+    request: TranslateRequest, completion: Completion, *, compact_facts: int | None = None,
+) -> SignedTranslationDraft:
     from ...service import TranslationService
 
     if completion.finish_reason not in ("eos", "stop"):
         raise ValueError(f"incomplete formalization: {completion.finish_reason}")
     obj = parse_object(completion.raw)
+    if compact_facts is not None:
+        obj = {"draft": compact.expand(obj, request, compact_facts)}
     if set(obj) != {"draft"}:
         raise ValueError("expected exactly one draft field")
     draft = SignedTranslationDraft.model_validate(obj["draft"], strict=True)

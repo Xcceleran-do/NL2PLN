@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import get_args
 
 from ..cli import add_options, generation, model_backend
-from .formalization import FixtureBackend
+from .formalization import PROMPT_VERSION, VERSIONS, FixtureBackend
 from .native import Search
 from .policy import Policy
 from .runner import Options, run
@@ -17,6 +17,7 @@ def main() -> None:
         prog="python -m nl2pettachainer.benchmarks.augmented", description=__doc__,
     )
     add_options(parser, "fixture", 4096)
+    parser.add_argument("--formalization", choices=VERSIONS, default=PROMPT_VERSION)
     parser.add_argument("--responses", type=Path, help="synthetic chat digest to response JSON map")
     parser.add_argument("--policy", choices=get_args(Policy), default=Options().policy)
     parser.add_argument("--steps", type=int, default=Search().steps)
@@ -34,7 +35,8 @@ def main() -> None:
         )
         total = run(
             args.root, args.manifest, args.out, backend, generation(args),
-            options=Options(search=search, policy=args.policy), limit=args.limit, resume=args.resume,
+            options=Options(search=search, policy=args.policy), prompt_version=args.formalization,
+            limit=args.limit, resume=args.resume,
         )
     except (ValueError, OSError, RuntimeError, PackageNotFoundError) as exc:
         parser.error(str(exc))

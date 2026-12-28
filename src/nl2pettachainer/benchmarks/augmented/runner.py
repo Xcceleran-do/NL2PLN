@@ -15,8 +15,9 @@ from ...models import SignedTranslationDraft, TranslateRequest
 from ..execution import Prediction, execute, save_json
 from ..inference import Backend, Chat, ExecutionError, Generation, Inference, Settings, invoke
 from ..proofwriter import ModelInput, parse_object
+from . import compact
 from .formalization import (
-    PROMPT_VERSION, Program, chat_digest, compile_program, format_request, parse_draft, request_for,
+    PROMPT_VERSION, Program, chat_digest, compile_program, parse_draft, prompt_digest, render, request_for,
 )
 from .native import Search, Trace, parse_answer, reason
 from .policy import Decision, Policy, classify
@@ -52,11 +53,13 @@ class Translation(Settings):
     compilation_seconds: float | None = None
 
 
-def translate(request: TranslateRequest, inference: Inference) -> Translation:
+def translate(
+    request: TranslateRequest, inference: Inference, *, compact_facts: int | None = None,
+) -> Translation:
     if inference.error:
         return Translation(error=inference.error)
     try:
-        draft = parse_draft(request, inference.completion)
+        draft = parse_draft(request, inference.completion, compact_facts=compact_facts)
     except (ValueError, RecursionError) as exc:
         return Translation(error=ExecutionError(type=type(exc).__name__, message=str(exc)))
     start = perf_counter()
@@ -100,7 +103,8 @@ class AugmentedPrediction(Prediction):
 class Augmented:
     row_type = AugmentedPrediction
 
-    def __init__(self, options: Options, output: Path):
+    def __init__(self, options: Options, output: Path, prompt_version: str = PROMPT_VERSION):
+        self.prompt_version = prompt_version
         self.options = options
         self.calls = output / "calls"
 
@@ -130,22 +134,24 @@ class Augmented:
         return inference, False
 
     def metadata(self) -> dict:
-        probe = ModelInput("A.", ("A.",), (), "B.")
         return {
-            "pipeline": "augmented-v1", "prompt_version": PROMPT_VERSION,
-            "prompt_sha256": chat_digest(format_request(request_for(probe))),
+            "pipeline": "augmented-v1", "prompt_version": self.prompt_version,
+            "prompt_sha256": prompt_digest(self.prompt_version),
             "compiler": CONTRACT_VERSION + "+signed-v1", "dspy": version("dspy"),
             "engine": native_metadata(), "options": self.options.model_dump(),
             "model_calls": 1, "retries": 0, "repairs": 0,
         }
 
+    def _translate(self, inputs: ModelInput, inference: Inference) -> Translation:
+        facts = len(inputs.facts) if self.prompt_version == compact.VERSION else None
+        return translate(request_for(inputs), inference, compact_facts=facts)
+
     def predict(self, inputs: ModelInput, backend: Backend, settings: Generation) -> dict:
         start = perf_counter()
-        request = request_for(inputs)
-        chat = format_request(request)
+        chat = render(inputs, self.prompt_version)
         inference, restored = self._call(backend, chat, settings)
         previous_seconds = inference.seconds if restored else 0
-        translation = translate(request, inference)
+        translation = self._translate(inputs, inference)
         formalization = previous_seconds + perf_counter() - start - (translation.compilation_seconds or 0)
         trace = reason(translation.program, self.options.search) if translation.program else None
         decision = decide(translation, trace, self.options, inference.error is not None)
@@ -161,10 +167,9 @@ class Augmented:
         """Replay deterministic validation and policy only. Never regenerate or query again."""
         if not isinstance(row, AugmentedPrediction) or row.options != self.options:
             return False
-        request = request_for(inputs)
-        if row.prompt_sha256 != chat_digest(format_request(request)):
+        if row.prompt_sha256 != chat_digest(render(inputs, self.prompt_version)):
             return False
-        translation = translate(request, row.inference)
+        translation = self._translate(inputs, row.inference)
         exclude = {"compilation_seconds"}
         if translation.model_dump(exclude=exclude) != row.translation.model_dump(exclude=exclude):
             return False
@@ -191,9 +196,11 @@ def run(
     generation: Generation,
     *,
     options: Options = Options(),
+    prompt_version: str = PROMPT_VERSION,
     limit: int | None = None,
     resume: bool = False,
 ) -> int:
     return execute(
-        Augmented(options, output), root, manifest, output, backend, generation, limit=limit, resume=resume,
+        Augmented(options, output, prompt_version), root, manifest, output, backend, generation,
+        limit=limit, resume=resume,
     )

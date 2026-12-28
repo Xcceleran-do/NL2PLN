@@ -10,15 +10,13 @@ from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter
 
-from ..augmented.formalization import (
-    PROMPT_VERSION, FixtureConfig, chat_digest, format_request, request_for,
-)
+from ..augmented.formalization import VERSIONS, FixtureConfig, prompt_digest
 from ..augmented.runner import Augmented, AugmentedPrediction, Options
 from ..baseline.prompt import PROMPT_SHA256, VERSION
 from ..baseline.runner import Baseline, Prediction
 from ..execution import config_digest, validate_prediction
 from ..inference import ExecutionError, FakeConfig, Generation, Settings
-from ..proofwriter import Example, ModelInput, parse_object
+from ..proofwriter import Example, parse_object
 from ..sampling import load_manifest
 from ..transformers_backend import TransformersConfig
 
@@ -139,11 +137,9 @@ def _provider(config: Config, runtime: dict) -> None:
 
 def _pipeline(path: Path, config: Config):
     if isinstance(config, AugmentedConfig):
-        probe = ModelInput("A.", ("A.",), (), "B.")
-        digest = chat_digest(format_request(request_for(probe)))
-        if config.prompt_version != PROMPT_VERSION or config.prompt_sha256 != digest:
+        if config.prompt_version not in VERSIONS or config.prompt_sha256 != prompt_digest(config.prompt_version):
             raise ValueError("augmented prompt mismatch")
-        return Augmented(config.options, path)
+        return Augmented(config.options, path, config.prompt_version)
     if config.prompt_version != VERSION or config.prompt_sha256 != PROMPT_SHA256:
         raise ValueError("baseline prompt mismatch")
     return Baseline()

@@ -201,3 +201,22 @@ def test_cli_shares_transformers_settings_without_loading_weights(tmp_path, monk
     with pytest.raises(SystemExit):
         cli.main()
     assert cli.run.call_count == 1
+
+
+def test_compact_native_replay_and_version_isolation(tmp_path, sample):
+    for package in ("janus_swi", "petta", "pettachainer"):
+        pytest.importorskip(package, reason="install the native PLN runtime")
+    backend = FakeBackend()
+    backend.generate = Mock(return_value=Completion(
+        raw='{"F1":"sees(ada,bob)","Q":"!sees(ada,bob)"}', finish_reason="eos",
+    ))
+    version = "compact-signed-v1"
+    assert execute(tmp_path, backend, prompt_version=version, limit=1) == 1
+    row, = rows(tmp_path)
+    assert row.native and not row.native.error and row.predicted_label == "False"
+    assert row.retries == row.repairs == 0
+    assert "hidden" not in str(backend.generate.call_args.args[0])
+    assert execute(tmp_path, backend, prompt_version=version, resume=True, limit=1) == 1
+    with pytest.raises(ValueError, match="configuration mismatch"):
+        execute(tmp_path, backend, resume=True, limit=1)
+    assert backend.generate.call_count == 1
