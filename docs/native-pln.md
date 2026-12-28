@@ -109,11 +109,12 @@ inputs in another process. GNU `timeout` bounds each test run externally.
   list carries no stopping reason. A process timeout is a separate failure.
 - **Negation.** Native `(Not (Musician Socrates))` with `(STV 1 1)` yields
   strength 0 and confidence 1 for the positive atom. The negative query
-  recovers strength 1 from the same evidence. The current
+  recovers strength 1 from the same evidence. The default HTTP
   [contract](../src/nl2pettachainer/contract.py) rejects nested atom arguments
   and the [compiler](../src/nl2pettachainer/compiler.py) emits STVs. The
   explicit `Not` and two-branch conditional truth value (`CTV`) tests therefore
-  use native inputs. They do not test natural-language translation.
+  use native inputs. The [augmented pipeline](augmented.md) separately opts
+  into typed, single-atom negation through the production compiler.
 - **Probabilistic reasoning.** The CTV test independently propagates the
   variances in PeTTaChainer's `pettachainer/metta/tv_formulas.metta` using
   the evidence constant 800. In the inversion case, mortality and

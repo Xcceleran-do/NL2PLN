@@ -176,6 +176,8 @@ The [ProofWriter guide](docs/proofwriter.md) covers dataset verification,
 the local OWA adapter and reproducible sample manifests. The
 [bare baseline guide](docs/baseline.md) covers unscored chat inference,
 strict answer parsing, resumption and private GPU setup.
+The [native PLN benchmark guide](docs/augmented.md) covers signed translation,
+paired native queries, proof interpretation and resumable execution.
 
 Production code lives in `src/nl2pettachainer`. The older DSPy optimization
 experiments remain in `src/nl2pln.py`, `src/simba.py`, and `src/gepa_opt.py` and
