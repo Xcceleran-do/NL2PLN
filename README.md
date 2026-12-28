@@ -176,6 +176,10 @@ Production code lives in `src/nl2pettachainer`. The older DSPy optimization
 experiments remain in `src/nl2pln.py`, `src/simba.py`, and `src/gepa_opt.py` and
 are intentionally excluded from the runtime package.
 
+For native inference with the sibling PeTTaChainer checkout, follow the
+[shared environment and native PLN test guide](docs/native-pln.md). It uses
+a temporary pytest overlay. The commands below use a project-local environment.
+
 ```bash
 uv sync --extra dev
 uv run pytest -q
