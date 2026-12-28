@@ -13,7 +13,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--authorized-private-processing", action="store_true", required=True)
-    parser.add_argument("--compact-smoke", choices=("debug", "validation"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compact-smoke", choices=("debug", "validation"))
+    mode.add_argument("--compact-v2", action="store_true", help="fresh smoke and gated dev pilot")
     parser.add_argument("--reviewed-smoke", type=Path, help="enable pilot only after smoke review")
     parser.add_argument("--restore", type=Path, help="restore an interrupted smoke or approved pilot")
     parser.add_argument("--source", help="private owner/kernel providing the restore archive")
@@ -27,6 +29,20 @@ def main():
     if not metadata["is_private"] or metadata["machine_shape"] != "NvidiaTeslaT4":
         parser.error("expected private T4 notebook")
     code = code.replace("AUTHORIZED = False", "AUTHORIZED = True")
+    if args.compact_v2:
+        if args.reviewed_smoke or args.restore or args.source:
+            parser.error("v2 uses the notebook's reviewed smoke and recovery digest fields")
+        code = code.replace("COMPACT_V2 = False", "COMPACT_V2 = True")
+        metadata["id"] = metadata["id"].removesuffix("smoke") + "compact-v2-dev"
+        metadata["title"] = "PLN ProofWriter Compact V2 Dev"
+        notebook["cells"][0]["source"] = [
+            "# Private development · compact v2\n",
+            "Run All first executes five fresh development questions. Download the completed "
+            "smoke ZIP and review the translations and native traces. Only after approval, "
+            "paste its final SHA-256 into REVIEWED_SMOKE_SHA256 and Run All for the separate "
+            "100-question development pilot. Keep the reviewed ZIP in working storage or "
+            "attach it privately. Leave RESTORE_SHA256 blank except for interruption recovery.",
+        ]
     if args.compact_smoke:
         if args.reviewed_smoke or (args.restore and not args.source):
             parser.error("compact smoke accepts only a matching --restore and --source")
