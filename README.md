@@ -5,6 +5,31 @@ deployed [PeTTaChainer](https://github.com/rTreutlein/PeTTaChainer) reasoning
 server. It translates statements and questions into a conservative, validated
 Horn-PLN subset and never executes generated model text.
 
+## Independent ProofWriter evaluation
+
+On 1,000 held-out questions from 614 theories, **Qwen3-8B with NL2PLN and
+native PLN scored 76.8%, compared with 56.8% for bare Qwen3-8B**. The paired
+gain was 20.0 percentage points (95% theory-cluster bootstrap interval
++16.39 to +23.56). Macro F1 rose from 52.96% to 78.45%.
+
+Both conditions used the same ordered ProofWriter OWA depth-5 test sample,
+FP16 checkpoint, disabled thinking and one model call per question. The
+augmented system translated the premises and question into signed logic,
+compiled them deterministically, and queried native PeTTaChainer for both
+polarities. All 44 null answers counted as incorrect.
+
+**Limitations.** The augmented system scored 366/397 when at least one
+annotated proof avoided reusing a fact, but only 1/171 when every annotated
+proof reused one. Its command took 49.7 times as long. The comparison
+measures the whole pipeline, including a longer generation budget. It cannot
+isolate the effect of PLN alone.
+
+- Read the [PDF](research/results/report.pdf) or [Markdown report](research/results/report.md).
+- Inspect the [aggregate results and failure analysis](research/results/README.md).
+- To reproduce the experiment, follow the [frozen M7 instructions](research/results/reproduction.md).
+  Use an authorized private copy of the [final notebook](research/proofwriter/final/proofwriter-final.ipynb).
+  The service credentials described below are unnecessary for this benchmark.
+
 ## Reliability architecture
 
 The production path is deliberately different from direct text generation:

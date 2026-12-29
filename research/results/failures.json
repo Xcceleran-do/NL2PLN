@@ -1,0 +1,130 @@
+{
+  "augmented": {
+    "backend_error": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "bounded_unknown": {
+      "correct": 401,
+      "incorrect": 187,
+      "n": 588,
+      "null": 0
+    },
+    "compilation_error": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "conflict": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "deductive": {
+      "correct": 367,
+      "incorrect": 1,
+      "n": 368,
+      "null": 0
+    },
+    "formalization_error": {
+      "correct": 0,
+      "incorrect": 26,
+      "n": 26,
+      "null": 26
+    },
+    "incomplete_search": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "native_error": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "no_evidence": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "non_deductive": {
+      "correct": 0,
+      "incorrect": 18,
+      "n": 18,
+      "null": 18
+    },
+    "timeout": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    }
+  },
+  "baseline": {
+    "backend_error": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "empty": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "invalid": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "ok": {
+      "correct": 568,
+      "incorrect": 432,
+      "n": 1000,
+      "null": 0
+    },
+    "thinking": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "truncated": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    },
+    "unfinished": {
+      "correct": 0,
+      "incorrect": 0,
+      "n": 0,
+      "null": 0
+    }
+  },
+  "evaluation": {
+    "evaluated": 1000,
+    "incomplete": false,
+    "manifest_sha256": "5a8e8eb796b82292fe767068c1d9c7243510fec324aa775d42e1edddfe26b530",
+    "manifest_size": 1000,
+    "mode": "Recorded model evaluation / COMPLETE",
+    "policy": "bounded-owa-v2",
+    "schema": 1,
+    "split": "test",
+    "subset": "depth-5",
+    "synthetic": false,
+    "token_caps": {
+      "augmented": 4096,
+      "baseline": 16
+    }
+  }
+}

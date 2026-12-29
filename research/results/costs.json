@@ -1,0 +1,312 @@
+{
+  "augmented": {
+    "example_timer": "total_seconds",
+    "experiment_wall_seconds": null,
+    "initialization_seconds": {
+      "mean": 22.492116603999875,
+      "median": 22.492116603999875,
+      "missing": 0,
+      "observed": 1,
+      "p90": 22.492116603999875,
+      "p95": 22.492116603999875,
+      "p99": 22.492116603999875,
+      "sum": 22.492116603999875
+    },
+    "per_example": {
+      "compilation_seconds": {
+        "mean": 0.0011176767022457647,
+        "median": 0.001030698999784363,
+        "missing": 26,
+        "observed": 974,
+        "p90": 0.001589729900024395,
+        "p95": 0.00179435464965536,
+        "p99": 0.002058603449186194,
+        "sum": 1.0886171079873748
+      },
+      "formalization_seconds": {
+        "mean": 20.324244299097984,
+        "median": 19.732453272500607,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 27.25848764729781,
+        "p95": 29.15077780215006,
+        "p99": 31.54396010700007,
+        "sum": 20324.244299097983
+      },
+      "input_tokens": {
+        "mean": 496.85,
+        "median": 492.5,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 572.1,
+        "p95": 589.0,
+        "p99": 603.0,
+        "sum": 496850
+      },
+      "insertion_seconds": {
+        "mean": 0.08645115315616035,
+        "median": 0.08603195550131204,
+        "missing": 26,
+        "observed": 974,
+        "p90": 0.10310847530026877,
+        "p95": 0.10854456119968744,
+        "p99": 0.1124714785418473,
+        "sum": 84.20342317410018
+      },
+      "model_calls": {
+        "mean": 1.0,
+        "median": 1.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "sum": 1000
+      },
+      "model_seconds": {
+        "mean": 20.305407189197012,
+        "median": 19.71591097899909,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 27.21430299949989,
+        "p95": 29.092462597751,
+        "p99": 31.534597203499708,
+        "sum": 20305.407189197012
+      },
+      "native_initialization_seconds": {
+        "mean": 3.5354391338911375,
+        "median": 3.5335163665004075,
+        "missing": 26,
+        "observed": 974,
+        "p90": 3.575900152899885,
+        "p95": 3.591668779849351,
+        "p99": 3.6138982431705333,
+        "sum": 3443.5177164099678
+      },
+      "native_seconds": {
+        "mean": 4.054468922347034,
+        "median": 4.0097329644977435,
+        "missing": 26,
+        "observed": 974,
+        "p90": 4.315389139598937,
+        "p95": 4.441981218099954,
+        "p99": 4.660779672128683,
+        "sum": 3949.052730366011
+      },
+      "output_tokens": {
+        "mean": 235.919,
+        "median": 230.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 313.0,
+        "p95": 333.0,
+        "p99": 361.01,
+        "sum": 235919
+      },
+      "reasoning_seconds": {
+        "mean": 0.18249186951028198,
+        "median": 0.14171234499963248,
+        "missing": 26,
+        "observed": 974,
+        "p90": 0.4409056211012285,
+        "p95": 0.5549332292997395,
+        "p99": 0.8211006990899385,
+        "sum": 177.74708090301465
+      },
+      "repairs": {
+        "mean": 0.0,
+        "median": 0.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "sum": 0
+      },
+      "retries": {
+        "mean": 0.0,
+        "median": 0.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "sum": 0
+      },
+      "total_seconds": {
+        "mean": 24.27483180390806,
+        "median": 23.65170125650002,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 31.14050184010066,
+        "p95": 33.07618884735011,
+        "p99": 35.5983987629505,
+        "sum": 24274.831803908062
+      }
+    },
+    "recorded_seconds": 24297.323920512063
+  },
+  "baseline": {
+    "example_timer": "model_seconds",
+    "experiment_wall_seconds": null,
+    "initialization_seconds": {
+      "mean": 117.37631782000005,
+      "median": 117.37631782000005,
+      "missing": 0,
+      "observed": 1,
+      "p90": 117.37631782000005,
+      "p95": 117.37631782000005,
+      "p99": 117.37631782000005,
+      "sum": 117.37631782000005
+    },
+    "per_example": {
+      "compilation_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      },
+      "formalization_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      },
+      "input_tokens": {
+        "mean": 235.152,
+        "median": 226.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 298.0,
+        "p95": 309.0,
+        "p99": 321.01,
+        "sum": 235152
+      },
+      "insertion_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      },
+      "model_calls": {
+        "mean": 1.0,
+        "median": 1.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "sum": 1000
+      },
+      "model_seconds": {
+        "mean": 0.3638851210019976,
+        "median": 0.33640737000001764,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 0.4650200444999655,
+        "p95": 0.4730946628500476,
+        "p99": 0.484920122870019,
+        "sum": 363.8851210019976
+      },
+      "native_initialization_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      },
+      "native_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      },
+      "output_tokens": {
+        "mean": 2.0,
+        "median": 2.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 2.0,
+        "p95": 2.0,
+        "p99": 2.0,
+        "sum": 2000
+      },
+      "reasoning_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      },
+      "repairs": {
+        "mean": 0.0,
+        "median": 0.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "sum": 0
+      },
+      "retries": {
+        "mean": 0.0,
+        "median": 0.0,
+        "missing": 0,
+        "observed": 1000,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "sum": 0
+      },
+      "total_seconds": {
+        "mean": null,
+        "median": null,
+        "missing": 1000,
+        "observed": 0,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "sum": null
+      }
+    },
+    "recorded_seconds": 481.2614388219977
+  },
+  "evaluation": {
+    "evaluated": 1000,
+    "incomplete": false,
+    "manifest_sha256": "5a8e8eb796b82292fe767068c1d9c7243510fec324aa775d42e1edddfe26b530",
+    "manifest_size": 1000,
+    "mode": "Recorded model evaluation / COMPLETE",
+    "policy": "bounded-owa-v2",
+    "schema": 1,
+    "split": "test",
+    "subset": "depth-5",
+    "synthetic": false,
+    "token_caps": {
+      "augmented": 4096,
+      "baseline": 16
+    }
+  }
+}
