@@ -129,6 +129,40 @@ def test_partial_worker_output_survives_timeout():
     assert classify(program(HUMAN), trace, Search(), "bounded-owa-v1").status == "timeout"
 
 
+@pytest.mark.parametrize("kind_source", ["Red", "Young"])
+def test_native_conjunction_with_shared_or_independent_facts(capsys, kind_source):
+    # Both entail Happy classically. Pin the observed overlap behavior at d8c2d778.
+    statements = [
+        "(Red Ada)", "(Young Ada)",
+        "(Implication (Red $x) (Warm $x))",
+        f"(Implication ({kind_source} $x) (Kind $x))",
+        "(Implication (And (Warm $x) (Kind $x)) (Happy $x))",
+    ]
+    compiled = program(*statements, goal="(Happy Ada)")
+    search = Search(steps=200, confirm_steps=400)
+    _, trace = evaluate(capsys, compiled, search)
+    bounded = classify(compiled, trace, search, "bounded-owa-v2")
+    abstain = classify(compiled, trace, search, "abstain-v2")
+    if kind_source == "Red":
+        assert [q.steps for q in trace.queries] == [200, 200, 400, 400]
+        assert all(not q.raw and not q.answers for q in trace.queries)
+        assert (bounded.status, bounded.label) == ("bounded_unknown", "Unknown")
+        assert (abstain.status, abstain.label) == ("no_evidence", None)
+        # Each branch succeeds separately, even though their conjunction fails.
+        for goal in ("(Warm Ada)", "(Kind Ada)"):
+            premise = program(*statements, goal=goal)
+            _, branch = evaluate(capsys, premise, search)
+            assert classify(premise, branch, search, "bounded-owa-v2").label == "True"
+    else:
+        query, complement = trace.queries
+        answer = query.answers[0]
+        assert answer.proof[0] == "by"
+        assert answer.strength == 1 and answer.confidence > 0
+        assert complement.answers[0].strength == 0
+        for decision in (bounded, abstain):
+            assert (decision.status, decision.label) == ("deductive", "True")
+
+
 @pytest.mark.parametrize("negative", [False, True])
 def test_v2_accepts_independent_native_support_inside_conjunction(capsys, negative):
     facts = [
