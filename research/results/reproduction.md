@@ -29,7 +29,19 @@ The published files contain aggregate results. The original private records are 
 | Search | Fresh process per question, query and complement at 200 steps, repeat at 400 only on empty results, 60 seconds per worker |
 | Scoring | `bounded-owa-v2` primary, `abstain-v2` sensitivity, 10,000 resamples and seed 42 |
 
-Each arm was allowed one model call per example. No retries, repairs, quantization or fallback solver. Only natural-language inputs crossed the model boundary. The evaluator joined labels after inference. The notebook checks both configuration dictionaries against the pilot with only the manifest digest changed. Its environment checks are strict. A changed GPU allocation or Python version may stop execution. Record such a change as a deviation before continuing.
+Each arm was allowed one model call per example. No retries, repairs, quantization or fallback solver. The evaluator joined labels after inference. The notebook checks both configuration dictionaries against the pilot with only the manifest digest changed. Its environment checks are strict. A changed GPU allocation or Python version may stop execution. Record such a change as a deviation before continuing.
+
+### What changed during development
+
+The first five-question development check used NL2PLN's DSPy signature and `JSONAdapter` to format a nested typed draft for the shared Transformers backend. We did not run the full DSPy prediction and repair workflow. Under the one-call limit, Qwen generated 16,590 tokens and no valid programs. Failures included extra rule fields, unsupported arguments and incomplete JSON. On the same five questions, the first compact format produced five valid programs in 1,187 generated tokens. These small development checks motivated the change. They do not establish a general performance difference between frameworks.
+
+The final [compact-signed-v2 format](../../src/nl2pettachainer/benchmarks/augmented/compact.py) asks for one signed expression per input key. Version 2 clarified variable binding and argument order and added collision checks for multiword names. The [formalization step](../../src/nl2pettachainer/benchmarks/augmented/formalization.py) expands the expressions into signed extensions of NL2PLN's typed drafts. It reuses `TranslateRequest`, production term models, source mapping validation, contract checks and the deterministic compiler. The benchmark compiles the query and its complement for native PeTTaChainer. The production DSPy backend remains available outside this condition.
+
+### What the comparison measures
+
+The direct model received the original context and proposition. The translator received the same natural-language material split into numbered facts (`F`), rules (`R`) and a query (`Q`). These keys reveal sentence boundaries and roles. Neither arm received gold labels, logical representations or proofs. A direct-answer control with the same split would help measure the value of that structure.
+
+The 16-token and 4,096-token limits also gave the arms different computational budgets. Across 1,000 calls per arm, the baseline generated 2,000 tokens and the augmented arm generated 235,919, followed by native execution. The [reported gain](report.md#paired-results) compares complete systems. It cannot isolate the contribution of PLN.
 
 ## Data and privacy
 
@@ -76,6 +88,10 @@ sha256sum "$run/download/pln-final-compact-v2.zip"
 
 For an interruption, use only a verified private checkpoint from the same experiment. Attach the previous notebook output privately to a new session, supply its digest in `RESTORE_SHA256` and preserve the same configuration. Check the last completed row and call journal before proceeding. Stop if a call may have completed without a recoverable record. Do not regenerate missing tails blindly.
 
+**Original M7 recovery limitation.** The runner first writes a call identity and later replaces it with the inference or error. In the original session the notebook streamed all 1,000 augmented journals at the identity-only stage. The final ZIP contained all 1,000 completed journals, each matching its prediction. Both prediction streams were recoverable from the private log. Reconstructing inference from a saved row would leave a gap if the session stopped after generation but before row persistence. M7 finished without resuming.
+
+The revised notebook waits for a terminal outcome and emits the same snapshot it inspected, once per session. A crash before the next poll can still leave an uncertain call. The log is a secondary recovery aid. The verified checkpoint remains the primary record.
+
 ## Rescore a complete private run
 
 Use the [data instructions](../../docs/proofwriter.md#download-and-verify) to acquire the original release locally when authorized. The commands below assume an activated environment with the [project installed](../../docs/native-pln.md#shared-environment), a fresh private output directory, and a trusted, verified archive from the preceding step. Run from the repository root. Adjust `root` to the extracted release directory. For an existing private run, set `run` to its parent containing `download/`.
@@ -101,9 +117,12 @@ python -m nl2pettachainer.benchmarks.evaluation \
 diff -qr "$run/checkpoint/final-evaluation" "$run/local-evaluation"
 python research/proofwriter/final/summarize.py \
   --source "$root/OWA/depth-5/meta-test.jsonl" --checkpoint "$run/checkpoint" \
-  --evaluation "$run/local-evaluation" --out "$run/proof-structure.csv"
+  --evaluation "$run/local-evaluation" --out "$run/proof-structure.csv" > "$run/audit-counts.json"
+cat "$run/audit-counts.json"
 ```
 
 The [analysis plan](analysis-plan.md) defines fact reuse per proof. The [summary script](../proofwriter/final/summarize.py) checks both proof annotations and compares draft structure to reference slots after evaluation. It expects the full frozen test sample and recorded categories. It stops on unexpected failure types. The script emits aggregates only. See the [results index](README.md) for group definitions.
+
+For the original records, the JSON summary counts 102 drafts with slot differences and 14 with inconsistent predicate naming. Three appear in both counts, giving 113 distinct flagged drafts and 861 clean drafts. The 26 invalid drafts are separate. The 119 differing slots comprise 16 facts, 102 rules and one query. This structural screen can flag alternative representations and cannot certify semantic equivalence.
 
 The original private archive digest was `f273d3f1e55dcd9216db5b5bb00e844bc10d29b1cfe5b6b4604fe110ab434c13`. All 12 evaluation files agreed between Kaggle and local scoring. Replaying the exact records and repeating stochastic generation are different checks. Sampling seeds alone cannot guarantee identical new outputs.
