@@ -5,7 +5,8 @@ import csv
 import hashlib
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 
 TEST_SHA256 = "c09fad796aaf546d6fcbfc77ecf91f935ffed3c936c2b0e96f4aa57211fad842"
@@ -51,8 +52,18 @@ def reference(raw):
     return sorted(parts[:-1]), parts[-1]
 
 
-def matches(theory, question, draft):
-    """The original structural screen checks every source slot, including unused rules."""
+@dataclass(frozen=True)
+class Audit:
+    mismatch_slots: tuple[str, ...]
+    inconsistent_naming: bool
+
+    @property
+    def clean(self):
+        return not self.mismatch_slots and not self.inconsistent_naming
+
+
+def audit_draft(theory, question, draft) -> Audit:
+    """Visit every slot so a mismatch never hides aliases in later expressions."""
     aliases = defaultdict(set)
 
     def expression(statement):
@@ -75,11 +86,28 @@ def matches(theory, question, draft):
             return sorted(map(atom, statement["premises"])), atom(head)
         return [], atom(statement["atom"])
 
-    source = [*theory["triples"].values(), *theory["rules"].values(), question]
-    generated = [*draft["statements"], *draft["queries"]]
-    equal = all(reference(s["representation"]) == expression(g)
-                for s, g in zip(source, generated, strict=True))
-    return equal and all(len(names) == 1 for names in aliases.values())
+    source = {f"F{i}": fact for i, fact in enumerate(theory["triples"].values(), 1)}
+    source.update({f"R{i}": rule for i, rule in enumerate(theory["rules"].values(), 1)})
+    query, = draft["queries"]
+    source["Q"] = question
+    differences = []
+    for (slot, original), generated in zip(source.items(), [*draft["statements"], query], strict=True):
+        if reference(original["representation"]) != expression(generated):
+            differences.append(slot)
+    return Audit(tuple(differences), any(len(names) > 1 for names in aliases.values()))
+
+
+def audit_counts(audits):
+    valid = [a for a in audits if a is not None]
+    slots = Counter(slot[0] for a in valid for slot in a.mismatch_slots)
+    return dict(
+        valid=len(valid), invalid=len(audits) - len(valid),
+        clean=sum(a.clean for a in valid),
+        rows_with_slot_differences=sum(bool(a.mismatch_slots) for a in valid),
+        rows_with_inconsistent_naming=sum(a.inconsistent_naming for a in valid),
+        rows_with_both=sum(a.inconsistent_naming for a in valid if a.mismatch_slots),
+        differing_slots=dict(facts=slots["F"], rules=slots["R"], queries=slots["Q"]),
+    )
 
 
 def summarize(source, checkpoint, evaluation):
@@ -96,6 +124,7 @@ def summarize(source, checkpoint, evaluation):
         raise ValueError("Unexpected sample size")
     theories = {t["id"]: t for t in records(source) if t["id"] in ids}
     groups = defaultdict(list)
+    audits = []
     for score, pred in zip(scores, predictions, strict=True):
         if (score["example_id"] != pred["example_id"] or score["augmented"]["status"] != pred["status"]
                 or score["augmented"]["predicted_label"] != pred["predicted_label"]):
@@ -107,7 +136,9 @@ def summarize(source, checkpoint, evaluation):
         depth = score["proof_depth"]
         tag = reuse(q, depth)
         draft = pred["translation"]["draft"]
-        ok = bool(draft) and matches(theory, q, draft)
+        audit = audit_draft(theory, q, draft) if draft else None
+        audits.append(audit)
+        ok = audit is not None and audit.clean
         native = bool(pred["native"] and not pred["native"]["error"])
         correct = score["augmented"]["correct"]
         row = dict(bare_correct=score["baseline"]["correct"], aug_correct=correct,
@@ -118,6 +149,10 @@ def summarize(source, checkpoint, evaluation):
             raise ValueError("Additional failure category requires separate reporting")
         row[pred["status"]] = True
         groups[tag].append((score["theory_id"], depth, row))
+    return list(group_rows(groups)), audit_counts(audits)
+
+
+def group_rows(groups):
     groups["any_disjoint"] = groups["none"] + groups["some"]
     for tag in ("none", "some", "all", "unknown", "any_disjoint"):
         for level in ("total", *range(6)):
@@ -132,8 +167,9 @@ if __name__ == "__main__":
     for name in ("source", "checkpoint", "evaluation", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
-    rows = list(summarize(args.source, args.checkpoint, args.evaluation))
+    rows, counts = summarize(args.source, args.checkpoint, args.evaluation)
     with args.out.open("x", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+    print(json.dumps(counts, sort_keys=True))

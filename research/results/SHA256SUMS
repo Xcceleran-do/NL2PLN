@@ -13,4 +13,4 @@ d9b42ceed46a1935734758d787e1d88ad911af1a9cac2fb2cf77309a19b34779  costs.json
 5d95348098afef7853aaa8f16d09de91ca7f5290134ce70ee2f1c556f6ccd3d4  sensitivity.json
 5af385109a12ba09f2cd7ab92ca5adca21c0044439b53408e4d3d11387e9ebd2  ../proofwriter/final/kernel-metadata.json
 955b67227d0d0ed0faebfd1e1de2f367841a06f14e058524b4df475448061394  ../proofwriter/final/proofwriter-final.ipynb
-65f6898b0f8d365c4b6036858b84b574326a14329bf783a8ead9a0585e90792f  ../proofwriter/final/summarize.py
+d1b1678d54cc683fc95dac4a2aa8db7af19b7a0175e6dbddcebc03ab384c7a2d  ../proofwriter/final/summarize.py
