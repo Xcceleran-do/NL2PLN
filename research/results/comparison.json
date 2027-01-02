@@ -1,0 +1,39 @@
+{
+  "accuracy_difference": 0.2,
+  "augmented_only": 278,
+  "baseline_only": 78,
+  "bootstrap_repetitions": 10000,
+  "both_correct": 490,
+  "both_incorrect": 154,
+  "ci95_pp": [
+    16.388533455214873,
+    23.564970159972262
+  ],
+  "evaluation": {
+    "evaluated": 1000,
+    "incomplete": false,
+    "manifest_sha256": "5a8e8eb796b82292fe767068c1d9c7243510fec324aa775d42e1edddfe26b530",
+    "manifest_size": 1000,
+    "mode": "Recorded model evaluation / COMPLETE",
+    "policy": "bounded-owa-v2",
+    "schema": 1,
+    "split": "test",
+    "subset": "depth-5",
+    "synthetic": false,
+    "token_caps": {
+      "augmented": 4096,
+      "baseline": 16
+    }
+  },
+  "improvement_pp": 20.0,
+  "method": "paired_theory_percentile_bootstrap",
+  "n": 1000,
+  "relative_error_reduction": 0.46296296296296297,
+  "seed": 42,
+  "test": {
+    "draws": 10000,
+    "method": "monte_carlo_cluster_sign_flip",
+    "p_two_sided": 9.999000099990002e-05
+  },
+  "theory_clusters": 614
+}

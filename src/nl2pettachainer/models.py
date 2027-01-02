@@ -98,6 +98,31 @@ class TranslationDraft(ApiModel):
     warnings: list[str] = Field(default_factory=list, max_length=100)
 
 
+# Opt-in native literals. The HTTP/DSPy Horn contract keeps its original schema.
+class SignedAtom(Atom):
+    negated: bool = Field(default=False, strict=True, description="Explicit logical negation")
+
+
+class SignedFact(FactDraft):
+    atom: SignedAtom
+
+
+class SignedRule(RuleDraft):
+    premises: list[SignedAtom] = Field(min_length=1, max_length=32)
+    conclusions: list[SignedAtom] = Field(min_length=1, max_length=32)
+
+
+class SignedQuery(QueryDraft):
+    atom: SignedAtom
+
+
+class SignedTranslationDraft(TranslationDraft):
+    statements: list[Annotated[SignedFact | SignedRule, Field(discriminator="kind")]] = Field(
+        default_factory=list, max_length=1_000
+    )
+    queries: list[SignedQuery] = Field(default_factory=list, max_length=100)
+
+
 class PredicateSpec(ApiModel):
     name: str = Field(pattern=SYMBOL_PATTERN)
     arity: int = Field(ge=0, le=16)

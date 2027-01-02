@@ -15,6 +15,8 @@ from .models import (
     NumberTerm,
     QueryDraft,
     RuleDraft,
+    SignedAtom,
+    SignedTranslationDraft,
     StringTerm,
     SymbolTerm,
     TranslationDraft,
@@ -32,7 +34,7 @@ def compile_translation(draft: TranslationDraft, namespace: str) -> tuple[list[C
         body = _compile_fact(item, namespace) if isinstance(item, FactDraft) else _compile_rule(item, namespace)
         proof_id = _proof_id(namespace, body)
         source = f"(: {proof_id} {body} {_compile_tv(item.truth.strength, item.truth.confidence)})"
-        validate_statement(source)
+        validate_statement(source, signed=isinstance(draft, SignedTranslationDraft))
         if source in seen_sources:
             continue
         seen_sources.add(source)
@@ -52,10 +54,14 @@ def compile_translation(draft: TranslationDraft, namespace: str) -> tuple[list[C
         if item.source_query_index in seen_query_indexes:
             raise ContractError(f"multiple translations for query index {item.source_query_index}")
         seen_query_indexes.add(item.source_query_index)
-        source = f"(: $proof {_compile_atom(item.atom, namespace)} $tv)"
-        validate_query(source)
+        source = compile_query(item.atom, namespace)
         queries.append(CompiledQuery(source=source, source_query_index=item.source_query_index))
     return statements, sorted(queries, key=lambda item: item.source_query_index)
+
+
+def compile_query(atom: Atom, namespace: str) -> str:
+    source = f"(: $proof {_compile_atom(atom, namespace)} $tv)"
+    return validate_query(source, signed=isinstance(atom, SignedAtom))
 
 
 def derive_namespace(payload: str) -> str:
@@ -97,7 +103,8 @@ def _compile_rule_side(atoms, namespace: str) -> str:
 
 def _compile_atom(atom: Atom, namespace: str) -> str:
     arguments = " ".join(_compile_term(term, namespace) for term in atom.arguments)
-    return f"({atom.predicate}{(' ' + arguments) if arguments else ''})"
+    body = f"({atom.predicate}{(' ' + arguments) if arguments else ''})"
+    return f"(Not {body})" if isinstance(atom, SignedAtom) and atom.negated else body
 
 
 def _compile_term(term, namespace: str) -> str:

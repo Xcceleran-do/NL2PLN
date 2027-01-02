@@ -1,0 +1,27 @@
+mode,pipeline,dimension,group,n,correct,incorrect,null,accuracy,coverage,conditional_accuracy
+Recorded model evaluation / COMPLETE,baseline,gold,False,282,84,198,0,0.2978723404255319,1.0,0.2978723404255319
+Recorded model evaluation / COMPLETE,baseline,gold,True,286,137,149,0,0.479020979020979,1.0,0.479020979020979
+Recorded model evaluation / COMPLETE,baseline,gold,Unknown,432,347,85,0,0.8032407407407407,1.0,0.8032407407407407
+Recorded model evaluation / COMPLETE,baseline,polarity,negative,522,265,257,0,0.5076628352490421,1.0,0.5076628352490421
+Recorded model evaluation / COMPLETE,baseline,polarity,positive,478,303,175,0,0.6338912133891214,1.0,0.6338912133891214
+Recorded model evaluation / COMPLETE,baseline,polarity,unavailable,0,0,0,0,,,
+Recorded model evaluation / COMPLETE,baseline,proof_depth,0,95,91,4,0,0.9578947368421052,1.0,0.9578947368421052
+Recorded model evaluation / COMPLETE,baseline,proof_depth,1,94,31,63,0,0.32978723404255317,1.0,0.32978723404255317
+Recorded model evaluation / COMPLETE,baseline,proof_depth,2,95,28,67,0,0.29473684210526313,1.0,0.29473684210526313
+Recorded model evaluation / COMPLETE,baseline,proof_depth,3,94,33,61,0,0.35106382978723405,1.0,0.35106382978723405
+Recorded model evaluation / COMPLETE,baseline,proof_depth,4,95,17,78,0,0.17894736842105263,1.0,0.17894736842105263
+Recorded model evaluation / COMPLETE,baseline,proof_depth,5,95,21,74,0,0.22105263157894736,1.0,0.22105263157894736
+Recorded model evaluation / COMPLETE,baseline,proof_depth,Unknown,432,347,85,0,0.8032407407407407,1.0,0.8032407407407407
+Recorded model evaluation / COMPLETE,augmented,gold,False,282,194,88,6,0.6879432624113475,0.9787234042553191,0.7028985507246377
+Recorded model evaluation / COMPLETE,augmented,gold,True,286,173,113,8,0.6048951048951049,0.972027972027972,0.6223021582733813
+Recorded model evaluation / COMPLETE,augmented,gold,Unknown,432,401,31,30,0.9282407407407407,0.9305555555555556,0.9975124378109452
+Recorded model evaluation / COMPLETE,augmented,polarity,negative,522,416,106,23,0.7969348659003831,0.9559386973180076,0.8336673346693386
+Recorded model evaluation / COMPLETE,augmented,polarity,positive,478,352,126,21,0.7364016736401674,0.9560669456066946,0.7702407002188184
+Recorded model evaluation / COMPLETE,augmented,polarity,unavailable,0,0,0,0,,,
+Recorded model evaluation / COMPLETE,augmented,proof_depth,0,95,94,1,1,0.9894736842105263,0.9894736842105263,1.0
+Recorded model evaluation / COMPLETE,augmented,proof_depth,1,94,93,1,1,0.9893617021276596,0.9893617021276596,1.0
+Recorded model evaluation / COMPLETE,augmented,proof_depth,2,95,74,21,4,0.7789473684210526,0.9578947368421052,0.8131868131868132
+Recorded model evaluation / COMPLETE,augmented,proof_depth,3,94,55,39,2,0.5851063829787234,0.9787234042553191,0.5978260869565217
+Recorded model evaluation / COMPLETE,augmented,proof_depth,4,95,33,62,1,0.3473684210526316,0.9894736842105263,0.35106382978723405
+Recorded model evaluation / COMPLETE,augmented,proof_depth,5,95,18,77,5,0.18947368421052632,0.9473684210526315,0.2
+Recorded model evaluation / COMPLETE,augmented,proof_depth,Unknown,432,401,31,30,0.9282407407407407,0.9305555555555556,0.9975124378109452

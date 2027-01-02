@@ -62,7 +62,7 @@ class TranslationService:
             draft, usage = self.backend.translate(request, feedback=feedback)
             try:
                 self._normalize_single_item_provenance(request, draft)
-                self._validate_draft_mapping(request, draft)
+                self.validate_draft_mapping(request, draft)
                 statements, queries = compile_translation(draft, namespace)
                 if request.sentences and not statements:
                     raise ContractError("translation produced no statements")
@@ -115,7 +115,7 @@ class TranslationService:
                 statement.source_sentence_indexes = [0]
 
     @staticmethod
-    def _validate_draft_mapping(request: TranslateRequest, draft) -> None:
+    def validate_draft_mapping(request: TranslateRequest, draft) -> None:
         expected_query_indexes = set(range(len(request.queries)))
         actual_query_indexes = {item.source_query_index for item in draft.queries}
         if actual_query_indexes != expected_query_indexes or len(draft.queries) != len(request.queries):
